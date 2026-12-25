@@ -251,13 +251,13 @@ var EXTEND_TIME = 10 * 60 * 1000;
 var ADMIN_NAME = 'angelno';
 var ADMIN_PHONE = '5353269090';
 var ADMIN_WHATSAPP = ADMIN_PHONE;
-var WHATSAPP_MESSAGE = 'hola quiero comprar saldo para participar en la subasta';
+var WHATSAPP_MESSAGE = 'hola quiero comprar saldo para participar en el sorteo';
 var PRIZE_TITLE = '100 USDT';
-var CONNECTED_THRESHOLD = 5 * 60 * 1000;  // 5 minutos
+var CONNECTED_THRESHOLD = 5 * 60 * 1000;
 
 var state = loadState();
 var timerInterval = null;
-var lastActiveSave = {};
+var registerTimer = null;
 
 function normalizePhone(p) {
   return String(p || '').replace(/\D/g, '');
@@ -341,21 +341,6 @@ function getOrCreateUser(name, phone) {
   return newUser;
 }
 
-/* Marca al usuario como activo (throttle 5 segundos) */
-function markActive(name) {
-  if (!name) return;
-  name = name.trim();
-  if (!name) return;
-  var user = findUser(name);
-  if (!user) return;
-  var key = user.name.toLowerCase();
-  var now = Date.now();
-  if (lastActiveSave[key] && (now - lastActiveSave[key]) < 5000) return;
-  lastActiveSave[key] = now;
-  user.lastSeen = now;
-  saveState();
-}
-
 function isUserConnected(u) {
   return !!(u && u.lastSeen && (Date.now() - u.lastSeen) < CONNECTED_THRESHOLD);
 }
@@ -406,6 +391,41 @@ function updateBalanceDisplay() {
 }
 
 /* =========================================================
+   REGISTRO AUTOMÁTICO AL ESCRIBIR NOMBRE + TELÉFONO
+   ========================================================= */
+function getActiveInputs() {
+  var a = state.auction;
+  if (a && a.status === 'active') {
+    return {
+      name: $('bidName').value.trim(),
+      phone: $('bidPhone').value.trim()
+    };
+  } else {
+    return {
+      name: $('newName').value.trim(),
+      phone: $('newPhone').value.trim()
+    };
+  }
+}
+
+function doRegisterFromInputs() {
+  var inputs = getActiveInputs();
+  if (!inputs.name) return;
+  if (normalizePhone(inputs.phone).length < 8) return;
+
+  var user = getOrCreateUser(inputs.name, inputs.phone);
+  user.lastSeen = Date.now();
+  saveState();
+  updateBalanceDisplay();
+  renderAdminPanel();
+}
+
+function scheduleRegister() {
+  clearTimeout(registerTimer);
+  registerTimer = setTimeout(doRegisterFromInputs, 1000);
+}
+
+/* =========================================================
    PANEL DE ADMINISTRADOR
    ========================================================= */
 function renderAdminPanel() {
@@ -434,12 +454,10 @@ function renderUsersList() {
     return;
   }
 
-  var now = Date.now();
   var a = state.auction;
   var leader = computeLeader(a);
   var leaderName = leader ? leader.name.toLowerCase() : null;
 
-  // Ordenar: conectados primero, luego líder, luego pujando, luego por nombre
   var sorted = state.users.slice().sort(function(x, y) {
     var xConn = isUserConnected(x) ? 1 : 0;
     var yConn = isUserConnected(y) ? 1 : 0;
@@ -452,7 +470,6 @@ function renderUsersList() {
     return x.name.localeCompare(y.name);
   });
 
-  // Contadores
   var connectedCount = 0;
   var biddingCount = 0;
   for (var i = 0; i < sorted.length; i++) {
@@ -482,14 +499,27 @@ function renderUsersList() {
     var borderStyle = connected ? 'border-left:3px solid #2ecc8f;' : '';
     if (isLeader) borderStyle = 'border-left:3px solid #ffc44d; background:#1a2135;';
 
+    var lastSeenText = '';
+    if (u.lastSeen) {
+      var secs = Math.round((Date.now() - u.lastSeen) / 1000);
+      if (secs < 10) lastSeenText = 'ahora mismo';
+      else if (secs < 60) lastSeenText = 'hace ' + secs + 's';
+      else if (secs < 3600) lastSeenText = 'hace ' + Math.round(secs/60) + 'm';
+      else if (secs < 86400) lastSeenText = 'hace ' + Math.round(secs/3600) + 'h';
+      else lastSeenText = 'hace ' + Math.round(secs/86400) + 'd';
+    } else {
+      lastSeenText = 'nunca';
+    }
+
     html += '<div class="history-item" style="margin-bottom:8px; ' + borderStyle + '">'
           + '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">'
           + '<b>' + indicators + escapeHtml(u.name) + (isAdminUser ? ' 👑' : '') + '</b>'
           + '<span style="color:#ffc44d; font-weight:bold;">' + money(u.balanceCents) + '</span>'
           + '</div>'
           + (u.phone
-              ? '<div style="font-size:0.75rem; color:#8b96ab; margin-bottom:4px;">📱 ' + escapeHtml(u.phone) + '</div>'
-              : '<div style="font-size:0.75rem; color:#5a6e7a; margin-bottom:4px;">📱 sin número</div>')
+              ? '<div style="font-size:0.75rem; color:#8b96ab; margin-bottom:2px;">📱 ' + escapeHtml(u.phone) + '</div>'
+              : '<div style="font-size:0.75rem; color:#5a6e7a; margin-bottom:2px;">📱 sin número</div>')
+          + '<div style="font-size:0.7rem; color:#5a6e7a; margin-bottom:8px;">🕒 ' + lastSeenText + '</div>'
           + (isBidding
               ? '<div style="font-size:0.8rem; color:#ffc44d; margin-bottom:8px; font-weight:bold;">'
                 + (isLeader ? '🏆 Ganando con ' : '🎯 Pujando: ') + bidCount + ' puja' + (bidCount !== 1 ? 's' : '')
@@ -575,7 +605,6 @@ function renderAuction(a) {
   $('aBids').textContent = a.bidCount;
   $('aLeader').textContent = leader ? leader.name : '—';
 
-  // Banner prominente del líder
   if (leader) {
     $('leaderName').textContent = leader.name;
     $('leaderInfo').textContent = leader.bidCount + ' puja' + (leader.bidCount !== 1 ? 's' : '')
@@ -663,6 +692,7 @@ function startAuction() {
   if (!phone) { alert('Escribe tu número para participar'); return; }
 
   var user = getOrCreateUser(name, phone);
+  user.lastSeen = Date.now();
 
   state.auction = {
     title: PRIZE_TITLE,
@@ -700,6 +730,7 @@ function doBid() {
   }
 
   user.balanceCents -= BID_COST;
+  user.lastSeen = Date.now();
   a.priceCents += BID_INCREMENT;
   a.bidCount++;
 
@@ -729,8 +760,7 @@ function doBid() {
 }
 
 function doAddBalance() {
-  var name = $('bidName').value.trim();
-  if (name) markActive(name);
+  doRegisterFromInputs();
   var url = 'https://wa.me/' + ADMIN_WHATSAPP + '?text=' + encodeURIComponent(WHATSAPP_MESSAGE);
   window.open(url, '_blank');
 }
@@ -747,7 +777,6 @@ function endAuction() {
 
 /* =========================================================
    SINCRONIZACIÓN ENTRE PESTAÑAS
-   (para ver en tiempo real lo que otros usuarios hacen)
    ========================================================= */
 function refreshFromStorage() {
   try {
@@ -757,7 +786,6 @@ function refreshFromStorage() {
     if (!fresh || !fresh.users || fresh.auction === undefined) return;
     if (JSON.stringify(fresh) === JSON.stringify(state)) return;
 
-    // Guardar valores de inputs
     var inputs = {};
     ['bidName', 'bidPhone', 'newName', 'newPhone'].forEach(function(id) {
       var el = document.getElementById(id);
@@ -767,7 +795,6 @@ function refreshFromStorage() {
     state = fresh;
     renderMain();
 
-    // Restaurar valores de inputs
     Object.keys(inputs).forEach(function(id) {
       var el = document.getElementById(id);
       if (el) el.value = inputs[id];
@@ -783,23 +810,53 @@ function init() {
   $('bidBtn').onclick = doBid;
   $('addBalanceBtn').onclick = doAddBalance;
 
+  // Handlers de input → registro con debounce
   $('bidName').addEventListener('input', function() {
     updateBalanceDisplay();
-    markActive($('bidName').value.trim());
+    scheduleRegister();
     renderAdminPanel();
   });
   $('bidPhone').addEventListener('input', function() {
+    scheduleRegister();
     renderAdminPanel();
   });
   $('newName').addEventListener('input', function() {
-    markActive($('newName').value.trim());
+    scheduleRegister();
     renderAdminPanel();
   });
   $('newPhone').addEventListener('input', function() {
+    scheduleRegister();
     renderAdminPanel();
   });
 
-  // Sincronización periódica cada 2.5 segundos
+  // Registro inmediato en blur (al salir del campo)
+  ['bidName', 'bidPhone', 'newName', 'newPhone'].forEach(function(id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('blur', function() {
+      clearTimeout(registerTimer);
+      doRegisterFromInputs();
+    });
+  });
+
+  // Heartbeat: cada 60s mantiene al usuario actual como "conectado"
+  setInterval(function() {
+    var inputs = getActiveInputs();
+    if (!inputs.name) return;
+    var user = findUser(inputs.name);
+    if (!user) return;
+    user.lastSeen = Date.now();
+    saveState();
+  }, 60000);
+
+  // Re-render del panel cada 5s para actualizar estado de conexión
+  setInterval(function() {
+    if ($('adminPanel').style.display === 'block') {
+      renderUsersList();
+    }
+  }, 5000);
+
+  // Sincronización entre pestañas
   setInterval(refreshFromStorage, 2500);
 
   renderMain();
