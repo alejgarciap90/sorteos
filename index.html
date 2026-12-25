@@ -242,6 +242,7 @@
 
 <script>
 var KEY = 'ganaYa_v4';
+var ADMIN_SESSION_KEY = 'ganaYa_admin_session';
 var DEFAULT_BALANCE = 0;
 var INITIAL_PRICE_CENTS = 100;
 var BID_COST = 100;
@@ -426,6 +427,30 @@ function scheduleRegister() {
 }
 
 /* =========================================================
+   SESIÓN DE ADMIN (persistente)
+   ========================================================= */
+function saveAdminSession() {
+  try { localStorage.setItem(ADMIN_SESSION_KEY, '1'); } catch(e) {}
+}
+function clearAdminSession() {
+  try { localStorage.removeItem(ADMIN_SESSION_KEY); } catch(e) {}
+}
+function hasAdminSession() {
+  try { return localStorage.getItem(ADMIN_SESSION_KEY) === '1'; } catch(e) { return false; }
+}
+function restoreAdminSession() {
+  if (!hasAdminSession()) return;
+  var a = state.auction;
+  if (a && a.status === 'active') {
+    $('bidName').value = ADMIN_NAME;
+    $('bidPhone').value = ADMIN_PHONE;
+  } else {
+    $('newName').value = ADMIN_NAME;
+    $('newPhone').value = ADMIN_PHONE;
+  }
+}
+
+/* =========================================================
    PANEL DE ADMINISTRADOR
    ========================================================= */
 function renderAdminPanel() {
@@ -440,6 +465,11 @@ function renderAdminPanel() {
   }
 
   if (isAdmin(name, phone)) {
+    $('adminPanel').style.display = 'block';
+    renderUsersList();
+    saveAdminSession();
+  } else if (hasAdminSession()) {
+    // Sesión persistente: sigue siendo admin mientras no cambien las credenciales
     $('adminPanel').style.display = 'block';
     renderUsersList();
   } else {
@@ -536,24 +566,29 @@ function renderUsersList() {
   var btns = container.querySelectorAll('.add-saldo-btn');
   for (var k = 0; k < btns.length; k++) {
     btns[k].onclick = function() {
-      var name = this.getAttribute('data-name');
-      var amount = prompt('¿Cuánto saldo agregar a "' + name + '"? (en dólares, ej: 5)', '5');
-      if (amount === null) return;
-      var num = parseFloat(amount);
-      if (isNaN(num) || num <= 0) {
-        alert('Cantidad inválida');
-        return;
+      try {
+        var name = this.getAttribute('data-name');
+        if (!name) { alert('Usuario no válido'); return; }
+        var amount = prompt('¿Cuánto saldo agregar a "' + name + '"? (en dólares, ej: 5)', '5');
+        if (amount === null) return;
+        var num = parseFloat(amount);
+        if (isNaN(num) || num <= 0) {
+          alert('Cantidad inválida');
+          return;
+        }
+        var user = findUser(name);
+        if (!user) {
+          alert('Usuario no encontrado');
+          return;
+        }
+        user.balanceCents += Math.round(num * 100);
+        saveState();
+        renderUsersList();
+        updateBalanceDisplay();
+        alert('✅ Se agregaron $' + num.toFixed(2) + ' a ' + name);
+      } catch(err) {
+        alert('Error al agregar saldo: ' + err.message);
       }
-      var user = findUser(name);
-      if (!user) {
-        alert('Usuario no encontrado');
-        return;
-      }
-      user.balanceCents += Math.round(num * 100);
-      saveState();
-      renderUsersList();
-      updateBalanceDisplay();
-      alert('✅ Se agregaron $' + num.toFixed(2) + ' a ' + name);
     };
   }
 }
@@ -768,6 +803,15 @@ function doAddBalance() {
 function endAuction() {
   var a = state.auction;
   if (!a) return;
+
+  // FIX: preservar credenciales de admin cuando se cambia al formulario de crear
+  var bn = $('bidName').value.trim();
+  var bp = $('bidPhone').value.trim();
+  if (isAdmin(bn, bp)) {
+    $('newName').value = bn;
+    $('newPhone').value = bp;
+  }
+
   a.status = 'ended';
   a.endTime = Date.now();
   saveState();
@@ -806,6 +850,9 @@ function refreshFromStorage() {
 }
 
 function init() {
+  // Restaurar sesión de admin si la había
+  restoreAdminSession();
+
   $('startBtn').onclick = startAuction;
   $('bidBtn').onclick = doBid;
   $('addBalanceBtn').onclick = doAddBalance;
@@ -829,7 +876,7 @@ function init() {
     renderAdminPanel();
   });
 
-  // Registro inmediato en blur (al salir del campo)
+  // Registro inmediato en blur
   ['bidName', 'bidPhone', 'newName', 'newPhone'].forEach(function(id) {
     var el = document.getElementById(id);
     if (!el) return;
@@ -849,7 +896,7 @@ function init() {
     saveState();
   }, 60000);
 
-  // Re-render del panel cada 5s para actualizar estado de conexión
+  // Re-render del panel cada 5s
   setInterval(function() {
     if ($('adminPanel').style.display === 'block') {
       renderUsersList();
