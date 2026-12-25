@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>⚡ Gana Ya! ⚡</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background: #0b0d12;
+    font-family: system-ui, -apple-system, sans-serif;
+    color: #e8edf7;
+    padding: 20px 16px 40px;
+    min-height: 100vh;
+  }
+  .app { max-width: 550px; margin: 0 auto; }
+  .header {
+    background: linear-gradient(135deg, #0A2F44, #1C4E6F);
+    padding: 20px;
+    border-radius: 20px 20px 0 0;
+    text-align: center;
+    border-bottom: 2px solid #C9A03D;
+  }
+  .header h1 { font-size: 1.5rem; color: #fff; }
+  .header p { font-size: 0.75rem; color: #C9A03D; letter-spacing: 1px; }
+  .box {
+    background: #151a24;
+    border-radius: 0 0 20px 20px;
+    padding: 20px;
+  }
+  input {
+    width: 100%;
+    padding: 12px 16px;
+    border-radius: 12px;
+    border: 1.5px solid #252c3b;
+    background: #1c2230;
+    color: #e8edf7;
+    font-family: inherit;
+    font-size: 0.9rem;
+    margin-bottom: 10px;
+  }
+  input:focus { border-color: #5b8cff; outline: none; }
+  .btn {
+    background: #5b8cff;
+    border: none;
+    padding: 12px 20px;
+    border-radius: 12px;
+    font-weight: bold;
+    color: #fff;
+    cursor: pointer;
+    width: 100%;
+    font-size: 1rem;
+    font-family: inherit;
+    margin-bottom: 8px;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn-green { background: #2ecc8f; color: #04170f; }
+  .btn-gray { background: #1c2230; color: #8b96ab; }
+  .card {
+    background: #1c2230;
+    border-radius: 16px;
+    padding: 16px;
+    margin-bottom: 12px;
+    border-left: 4px solid #5b8cff;
+  }
+  .card h3 { margin-bottom: 8px; font-size: 1.05rem; }
+  .stats { display: flex; gap: 8px; margin-top: 10px; }
+  .stat {
+    flex: 1;
+    background: #151a24;
+    border-radius: 10px;
+    padding: 10px;
+    text-align: center;
+  }
+  .stat span { display: block; font-size: 0.7rem; color: #8b96ab; text-transform: uppercase; }
+  .stat strong { font-size: 1.1rem; color: #ffc44d; }
+  .timer {
+    text-align: center;
+    font-size: 2.4rem;
+    font-weight: bold;
+    color: #5b8cff;
+    margin: 10px 0;
+    font-variant-numeric: tabular-nums;
+    font-family: ui-monospace, monospace;
+    letter-spacing: 2px;
+  }
+  .timer.urgent { color: #ff5c6c; }
+  .bid-btn {
+    background: linear-gradient(135deg, #5b8cff, #7c5cff);
+    color: #fff;
+    border: none;
+    padding: 20px;
+    border-radius: 16px;
+    font-size: 1.3rem;
+    font-weight: bold;
+    cursor: pointer;
+    width: 100%;
+    font-family: inherit;
+    margin-bottom: 8px;
+  }
+  .bid-btn:active { transform: scale(0.98); }
+  .history-item {
+    background: #151a24;
+    border-radius: 10px;
+    padding: 8px 12px;
+    margin-bottom: 6px;
+    font-size: 0.85rem;
+  }
+  .history-item.leader-row {
+    border-left: 3px solid #ffc44d;
+    background: #1a2135;
+  }
+  .hint {
+    color: #8b96ab;
+    font-size: 0.8rem;
+    text-align: center;
+    margin: 8px 0;
+  }
+  .balance-info {
+    background: #151a24;
+    border-radius: 10px;
+    padding: 10px;
+    text-align: center;
+    margin-bottom: 10px;
+    font-size: 0.9rem;
+  }
+  .winner-card {
+    background: #1c2230;
+    border-radius: 16px;
+    padding: 16px;
+    margin-bottom: 12px;
+    border-left: 4px solid #ffc44d;
+    text-align: center;
+  }
+  .winner-card h3 { color: #ffc44d; margin-bottom: 6px; }
+  .winner-card p { margin: 4px 0; font-size: 0.9rem; color: #c8d2e0; }
+  .admin-badge {
+    background: #ffc44d;
+    color: #0A2F44;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-size: 0.7rem;
+    font-weight: bold;
+    margin-left: 6px;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1>⚡ Gana Ya! ⚡</h1>
+    <p>PREMIO DEL SORTEO</p>
+  </div>
+  <div class="box">
+
+    <div id="lastResult" style="display:none"></div>
+
+    <div id="createForm">
+      <div class="card">
+        <h3>🎁 Obten 100 USDT</h3>
+        <input id="newName" placeholder="Tu nombre para participar">
+        <input id="newPhone" type="tel" placeholder="Tu número para participar">
+        <button class="btn btn-green" id="startBtn">🚀 Iniciar</button>
+      </div>
+    </div>
+
+    <div id="activeAuction" style="display:none">
+      <div class="card">
+        <h3 id="aTitle"></h3>
+        <div class="stats">
+          <div class="stat"><span>Precio</span><strong id="aPrice">$1.00</strong></div>
+          <div class="stat"><span>Pujas</span><strong id="aBids">0</strong></div>
+          <div class="stat"><span>Líder</span><strong id="aLeader">—</strong></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="timer" id="timer">24:00:00</div>
+        <p class="hint">Cada puja cuesta $1 · Sube 1¢ · Agrega 10 min</p>
+        <input id="bidName" placeholder="Tu nombre para participar">
+        <input id="bidPhone" type="tel" placeholder="Tu número de WhatsApp">
+        <div class="balance-info" id="balanceInfo">Ingresa tu nombre para ver tu saldo</div>
+        <button class="bid-btn" id="bidBtn">PUJAR ($1)</button>
+        <button class="btn btn-gray" id="addBalanceBtn">💰 Solicitar saldo (WhatsApp)</button>
+      </div>
+
+      <div class="card">
+        <h3>👥 Pujas por usuario</h3>
+        <div id="bidderList"></div>
+      </div>
+
+      <div class="card">
+        <h3>📜 Historial</h3>
+        <div id="historyList"></div>
+      </div>
+    </div>
+
+    <!-- Panel de administrador (solo angel + 5326909090) -->
+    <div id="adminPanel" style="display:none">
+      <div class="card" style="border-left-color:#ffc44d;">
+        <h3>👑 Panel de administrador <span class="admin-badge">ANGEL</span></h3>
+        <p class="hint" style="text-align:left; margin-bottom:12px;">
+          Todos los usuarios registrados. Pulsa "+ Agregar saldo" para acreditar dinero.
+        </p>
+        <div id="usersList"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+var KEY = 'ganaYa_v3';
+var DEFAULT_BALANCE = 0;
+var INITIAL_PRICE_CENTS = 100;
+var BID_COST = 100;
+var BID_INCREMENT = 1;
+var INITIAL_TIME = 24 * 60 * 60 * 1000;
+var EXTEND_TIME = 10 * 60 * 1000;
+var ADMIN_NAME = 'angel';
+var ADMIN_PHONE = '5326909090';
+var ADMIN_WHATSAPP = ADMIN_PHONE;
+var WHATSAPP_MESSAGE = 'hola quiero comprar saldo para participar en la subasta';
+var PRIZE_TITLE = '100 USDT';
+
+var state = loadState();
+var timerInterval = null;
+
+function normalizePhone(p) {
+  return String(p || '').replace(/\D/g, '');
+}
+
+function ensureAdmin(s) {
+  for (var i = 0; i < s.users.length; i++) {
+    var u = s.users[i];
+    if (u.name.toLowerCase() === ADMIN_NAME.toLowerCase()) {
+      u.phone = ADMIN_PHONE;
+      return;
+    }
+  }
+  s.users.push({ name: ADMIN_NAME, balanceCents: 0, phone: ADMIN_PHONE });
+}
+
+function loadState() {
+  try {
+    var raw = localStorage.getItem(KEY);
+    if (raw) {
+      var s = JSON.parse(raw);
+      if (s && s.users && s.auction !== undefined) {
+        ensureAdmin(s);
+        return s;
+      }
+    }
+  } catch(e) {}
+  var fresh = { users: [], auction: null, history: [] };
+  ensureAdmin(fresh);
+  return fresh;
+}
+
+function saveState() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e) {}
+}
+
+function money(c) { return '$' + (c/100).toFixed(2); }
+function $(id) { return document.getElementById(id); }
+
+function escapeHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, function(c) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+
+function findUser(name) {
+  var key = name.trim().toLowerCase();
+  if (!key) return null;
+  for (var i = 0; i < state.users.length; i++) {
+    if (state.users[i].name.toLowerCase() === key) return state.users[i];
+  }
+  return null;
+}
+
+function getOrCreateUser(name, phone) {
+  var existing = findUser(name);
+  var isAngelName = name.trim().toLowerCase() === ADMIN_NAME.toLowerCase();
+  var cleanPhone = normalizePhone(phone || '');
+
+  // Prevenir que un usuario NO-angel tenga el teléfono del admin
+  if (!isAngelName && cleanPhone === ADMIN_PHONE) {
+    cleanPhone = '';
+  }
+
+  if (existing) {
+    if (isAngelName) {
+      // El admin siempre tiene su teléfono fijo
+      existing.phone = ADMIN_PHONE;
+    } else if (cleanPhone) {
+      existing.phone = cleanPhone;
+    }
+    return existing;
+  }
+
+  var newUser = {
+    name: name.trim(),
+    balanceCents: DEFAULT_BALANCE,
+    phone: isAngelName ? ADMIN_PHONE : cleanPhone
+  };
+  state.users.push(newUser);
+  return newUser;
+}
+
+/* =========================================================
+   ADMIN: debe coincidir NOMBRE + TELÉFONO exactamente
+   con las credenciales de Angel.
+   ========================================================= */
+function isAdmin(name, phone) {
+  if (!name || !phone) return false;
+  if (name.trim().toLowerCase() !== ADMIN_NAME.toLowerCase()) return false;
+  return normalizePhone(phone) === ADMIN_PHONE;
+}
+
+function fmtTime(ms) {
+  var total = Math.max(0, Math.ceil(ms / 1000));
+  var h = Math.floor(total / 3600);
+  var m = Math.floor((total % 3600) / 60);
+  var s = total % 60;
+  return (h < 10 ? '0' : '') + h + ':'
+       + (m < 10 ? '0' : '') + m + ':'
+       + (s < 10 ? '0' : '') + s;
+}
+
+function computeLeader(a) {
+  if (!a || !a.bidCounts) return null;
+  var bestName = null, bestCount = 0, bestTime = 0;
+  for (var name in a.bidCounts) {
+    if (!a.bidCounts.hasOwnProperty(name)) continue;
+    var count = a.bidCounts[name];
+    var time = (a.lastBidTime && a.lastBidTime[name]) || 0;
+    if (count > bestCount || (count === bestCount && time > bestTime)) {
+      bestName = name; bestCount = count; bestTime = time;
+    }
+  }
+  if (!bestName) return null;
+  return { name: bestName, bidCount: bestCount };
+}
+
+function updateBalanceDisplay() {
+  var name = $('bidName').value.trim();
+  if (!name) {
+    $('balanceInfo').textContent = 'Ingresa tu nombre para ver tu saldo';
+    return;
+  }
+  var user = findUser(name);
+  if (user) {
+    $('balanceInfo').textContent = '💰 ' + user.name + ' tiene: ' + money(user.balanceCents);
+  } else {
+    $('balanceInfo').textContent = '👋 Nuevo: ' + name + ' (necesita recargar saldo)';
+  }
+}
+
+/* =========================================================
+   PANEL DE ADMINISTRADOR (solo angel + 5326909090)
+   ========================================================= */
+function renderAdminPanel() {
+  var a = state.auction;
+  var name = '', phone = '';
+  if (a && a.status === 'active') {
+    name = $('bidName').value.trim();
+    phone = $('bidPhone').value.trim();
+  } else {
+    name = $('newName').value.trim();
+    phone = $('newPhone').value.trim();
+  }
+
+  if (isAdmin(name, phone)) {
+    $('adminPanel').style.display = 'block';
+    renderUsersList();
+  } else {
+    $('adminPanel').style.display = 'none';
+  }
+}
+
+function renderUsersList() {
+  var container = $('usersList');
+  if (state.users.length === 0) {
+    container.innerHTML = '<p class="hint">Aún no hay usuarios registrados</p>';
+    return;
+  }
+
+  var html = '';
+  for (var i = 0; i < state.users.length; i++) {
+    var u = state.users[i];
+    var isAdminUser = u.name.toLowerCase() === ADMIN_NAME.toLowerCase() &&
+                      normalizePhone(u.phone) === ADMIN_PHONE;
+    html += '<div class="history-item" style="margin-bottom:8px;">'
+          + '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">'
+          + '<b>' + escapeHtml(u.name) + (isAdminUser ? ' 👑' : '') + '</b>'
+          + '<span style="color:#ffc44d; font-weight:bold;">' + money(u.balanceCents) + '</span>'
+          + '</div>'
+          + (u.phone
+              ? '<div style="font-size:0.75rem; color:#8b96ab; margin-bottom:8px;">📱 ' + escapeHtml(u.phone) + '</div>'
+              : '<div style="font-size:0.75rem; color:#5a6e7a; margin-bottom:8px;">📱 sin número</div>')
+          + '<button class="add-saldo-btn" data-name="' + escapeHtml(u.name) + '" '
+          + 'style="width:100%; padding:8px; font-size:0.8rem; background:#2ecc8f; color:#04170f; '
+          + 'border:none; border-radius:8px; cursor:pointer; font-weight:bold; font-family:inherit;">'
+          + '+ Agregar saldo</button>'
+          + '</div>';
+  }
+  container.innerHTML = html;
+
+  var btns = container.querySelectorAll('.add-saldo-btn');
+  for (var j = 0; j < btns.length; j++) {
+    btns[j].onclick = function() {
+      var name = this.getAttribute('data-name');
+      var amount = prompt('¿Cuánto saldo agregar a "' + name + '"? (en dólares, ej: 5)', '5');
+      if (amount === null) return;
+      var num = parseFloat(amount);
+      if (isNaN(num) || num <= 0) {
+        alert('Cantidad inválida');
+        return;
+      }
+      var user = findUser(name);
+      if (!user) {
+        alert('Usuario no encontrado');
+        return;
+      }
+      user.balanceCents += Math.round(num * 100);
+      saveState();
+      renderUsersList();
+      updateBalanceDisplay();
+      alert('✅ Se agregaron $' + num.toFixed(2) + ' a ' + name);
+    };
+  }
+}
+
+/* =========================================================
+   RENDER PRINCIPAL
+   ========================================================= */
+function renderMain() {
+  var a = state.auction;
+
+  if (a && a.status === 'active') {
+    $('createForm').style.display = 'none';
+    $('activeAuction').style.display = 'block';
+    $('lastResult').style.display = 'none';
+    renderAuction(a);
+    startTimer();
+  } else {
+    $('createForm').style.display = 'block';
+    $('activeAuction').style.display = 'none';
+    stopTimer();
+
+    if (a && a.status === 'ended') {
+      var w = computeLeader(a);
+      var html = '<div class="winner-card">';
+      if (w) {
+        html += '<h3>🏆 ' + escapeHtml(w.name) + ' ganó</h3>';
+        html += '<p><b>Premio:</b> ' + escapeHtml(a.title) + '</p>';
+        html += '<p><b>Precio final:</b> ' + money(a.priceCents) + ' · <b>Pujas:</b> ' + w.bidCount + '</p>';
+      } else {
+        html += '<h3>Sin participantes</h3>';
+        html += '<p>' + escapeHtml(a.title) + '</p>';
+      }
+      html += '</div>';
+      $('lastResult').innerHTML = html;
+      $('lastResult').style.display = 'block';
+    } else {
+      $('lastResult').style.display = 'none';
+    }
+  }
+
+  updateBalanceDisplay();
+  renderAdminPanel();
+}
+
+function renderAuction(a) {
+  var leader = computeLeader(a);
+  $('aTitle').textContent = a.title;
+  $('aPrice').textContent = money(a.priceCents);
+  $('aBids').textContent = a.bidCount;
+  $('aLeader').textContent = leader ? leader.name : '—';
+  renderBidders(a);
+  renderHistory();
+}
+
+function renderBidders(a) {
+  var container = $('bidderList');
+  if (!a.bidCounts || Object.keys(a.bidCounts).length === 0) {
+    container.innerHTML = '<p class="hint">Aún no hay pujas</p>';
+    return;
+  }
+  var arr = [];
+  for (var name in a.bidCounts) {
+    if (!a.bidCounts.hasOwnProperty(name)) continue;
+    arr.push({
+      name: name,
+      count: a.bidCounts[name],
+      time: (a.lastBidTime && a.lastBidTime[name]) || 0
+    });
+  }
+  arr.sort(function(x, y) {
+    if (y.count !== x.count) return y.count - x.count;
+    return y.time - x.time;
+  });
+  var html = '';
+  for (var i = 0; i < arr.length; i++) {
+    var isLeader = i === 0;
+    html += '<div class="history-item' + (isLeader ? ' leader-row' : '') + '">'
+          + '<b>' + escapeHtml(arr[i].name) + '</b>'
+          + (isLeader ? ' 👑' : '')
+          + ' <span style="float:right; color:#ffc44d;">'
+          + arr[i].count + ' puja' + (arr[i].count !== 1 ? 's' : '')
+          + '</span></div>';
+  }
+  container.innerHTML = html;
+}
+
+function renderHistory() {
+  var container = $('historyList');
+  if (state.history.length === 0) {
+    container.innerHTML = '<p class="hint">Sin pujas todavía</p>';
+    return;
+  }
+  var html = '';
+  for (var i = 0; i < Math.min(state.history.length, 20); i++) {
+    var h = state.history[i];
+    var sec = Math.round((Date.now() - h.t) / 1000);
+    var when = sec < 60 ? ('hace ' + sec + 's') : ('hace ' + Math.round(sec/60) + 'm');
+    html += '<div class="history-item"><b>' + escapeHtml(h.name) + '</b>'
+          + ' · ' + money(h.price)
+          + ' <span style="color:#8b96ab;float:right;">' + when + '</span></div>';
+  }
+  container.innerHTML = html;
+}
+
+function startTimer() {
+  stopTimer();
+  timerInterval = setInterval(function() {
+    var a = state.auction;
+    if (!a || a.status !== 'active') { stopTimer(); return; }
+    var rem = Math.max(0, a.endTime - Date.now());
+    $('timer').textContent = fmtTime(rem);
+    if (rem < 3600000) $('timer').classList.add('urgent');
+    else $('timer').classList.remove('urgent');
+    if (rem <= 0) endAuction();
+  }, 100);
+}
+
+function stopTimer() {
+  if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+}
+
+function startAuction() {
+  var name = $('newName').value.trim();
+  if (!name) { alert('Escribe tu nombre para participar'); return; }
+  var phone = $('newPhone').value.trim();
+  if (!phone) { alert('Escribe tu número para participar'); return; }
+
+  var user = getOrCreateUser(name, phone);
+
+  state.auction = {
+    title: PRIZE_TITLE,
+    priceCents: INITIAL_PRICE_CENTS,
+    bidCount: 0,
+    bidCounts: {},
+    lastBidTime: {},
+    status: 'active',
+    endTime: Date.now() + INITIAL_TIME,
+    createdAt: Date.now()
+  };
+  state.history = [];
+  saveState();
+  $('newName').value = '';
+  $('newPhone').value = '';
+  $('bidName').value = user.name;
+  // Lo que el usuario escribió, no lo que quedó guardado (para no auto-llenar credenciales admin)
+  $('bidPhone').value = phone;
+  renderMain();
+}
+
+function doBid() {
+  var name = $('bidName').value.trim();
+  var phone = $('bidPhone').value.trim();
+  if (!name) { alert('Ingresa tu nombre para pujar'); return; }
+  if (!phone) { alert('Ingresa tu número de WhatsApp para pujar'); return; }
+
+  var a = state.auction;
+  if (!a || a.status !== 'active') return;
+  if (Date.now() >= a.endTime) { endAuction(); return; }
+
+  var user = getOrCreateUser(name, phone);
+  if (user.balanceCents < BID_COST) {
+    alert('💸 Saldo insuficiente. Pide saldo por WhatsApp al administrador.');
+    return;
+  }
+
+  user.balanceCents -= BID_COST;
+  a.priceCents += BID_INCREMENT;
+  a.bidCount++;
+
+  if (!a.bidCounts) a.bidCounts = {};
+  if (!a.lastBidTime) a.lastBidTime = {};
+  a.bidCounts[user.name] = (a.bidCounts[user.name] || 0) + 1;
+  a.lastBidTime[user.name] = Date.now();
+
+  a.endTime += EXTEND_TIME;
+
+  state.history.unshift({
+    name: user.name,
+    price: a.priceCents,
+    t: Date.now()
+  });
+  if (state.history.length > 50) state.history.length = 50;
+
+  saveState();
+  renderAuction(a);
+  updateBalanceDisplay();
+  renderAdminPanel();
+
+  var priceEl = $('aPrice');
+  priceEl.style.transition = 'transform 0.15s';
+  priceEl.style.transform = 'scale(1.3)';
+  setTimeout(function() { priceEl.style.transform = 'scale(1)'; }, 150);
+}
+
+function doAddBalance() {
+  var url = 'https://wa.me/' + ADMIN_WHATSAPP + '?text=' + encodeURIComponent(WHATSAPP_MESSAGE);
+  window.open(url, '_blank');
+}
+
+function endAuction() {
+  var a = state.auction;
+  if (!a) return;
+  a.status = 'ended';
+  a.endTime = Date.now();
+  saveState();
+  stopTimer();
+  renderMain();
+}
+
+function init() {
+  $('startBtn').onclick = startAuction;
+  $('bidBtn').onclick = doBid;
+  $('addBalanceBtn').onclick = doAddBalance;
+
+  $('bidName').addEventListener('input', function() {
+    updateBalanceDisplay();
+    renderAdminPanel();
+  });
+  $('bidPhone').addEventListener('input', function() {
+    renderAdminPanel();
+  });
+  $('newName').addEventListener('input', function() {
+    renderAdminPanel();
+  });
+  $('newPhone').addEventListener('input', function() {
+    renderAdminPanel();
+  });
+
+  renderMain();
+}
+
+init();
+</script>
+</body>
+</html>
