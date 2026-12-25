@@ -143,6 +143,31 @@
     font-weight: bold;
     margin-left: 6px;
   }
+  .leader-card {
+    background: linear-gradient(135deg, #1c2230, #2a3445);
+    border: 1.5px solid #ffc44d;
+    border-radius: 16px;
+    padding: 18px;
+    margin-bottom: 12px;
+    text-align: center;
+  }
+  .leader-card .label {
+    font-size: 0.7rem;
+    color: #8b96ab;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin-bottom: 6px;
+  }
+  .leader-card .name {
+    font-size: 1.4rem;
+    font-weight: 800;
+    color: #ffc44d;
+    margin-bottom: 4px;
+  }
+  .leader-card .info {
+    font-size: 0.8rem;
+    color: #8b96ab;
+  }
 </style>
 </head>
 <body>
@@ -174,6 +199,12 @@
         </div>
       </div>
 
+      <div class="leader-card">
+        <div class="label">🏆 Ganando ahora</div>
+        <div class="name" id="leaderName">—</div>
+        <div class="info" id="leaderInfo">Sin pujas todavía</div>
+      </div>
+
       <div class="card">
         <div class="timer" id="timer">24:00:00</div>
         <p class="hint">Cada puja cuesta $1 · Sube 1¢ · Agrega 10 min</p>
@@ -185,7 +216,7 @@
       </div>
 
       <div class="card">
-        <h3>👥 Pujas por usuario</h3>
+        <h3>👥 Pujando ahora</h3>
         <div id="bidderList"></div>
       </div>
 
@@ -195,12 +226,12 @@
       </div>
     </div>
 
-    <!-- Panel de administrador (solo angel + 5326909090) -->
+    <!-- Panel de administrador (solo angelno + 5353269090) -->
     <div id="adminPanel" style="display:none">
       <div class="card" style="border-left-color:#ffc44d;">
-        <h3>👑 Panel de administrador <span class="admin-badge">ANGEL</span></h3>
+        <h3>👑 Panel de administrador <span class="admin-badge">ANGELNO</span></h3>
         <p class="hint" style="text-align:left; margin-bottom:12px;">
-          Todos los usuarios registrados. Pulsa "+ Agregar saldo" para acreditar dinero.
+          Usuarios conectados y pujando en tiempo real. Pulsa "+ Agregar saldo" para acreditar dinero.
         </p>
         <div id="usersList"></div>
       </div>
@@ -210,21 +241,23 @@
 </div>
 
 <script>
-var KEY = 'ganaYa_v3';
+var KEY = 'ganaYa_v4';
 var DEFAULT_BALANCE = 0;
 var INITIAL_PRICE_CENTS = 100;
 var BID_COST = 100;
 var BID_INCREMENT = 1;
 var INITIAL_TIME = 24 * 60 * 60 * 1000;
 var EXTEND_TIME = 10 * 60 * 1000;
-var ADMIN_NAME = 'angel';
-var ADMIN_PHONE = '5326909090';
+var ADMIN_NAME = 'angelno';
+var ADMIN_PHONE = '5353269090';
 var ADMIN_WHATSAPP = ADMIN_PHONE;
 var WHATSAPP_MESSAGE = 'hola quiero comprar saldo para participar en la subasta';
 var PRIZE_TITLE = '100 USDT';
+var CONNECTED_THRESHOLD = 5 * 60 * 1000;  // 5 minutos
 
 var state = loadState();
 var timerInterval = null;
+var lastActiveSave = {};
 
 function normalizePhone(p) {
   return String(p || '').replace(/\D/g, '');
@@ -284,34 +317,49 @@ function getOrCreateUser(name, phone) {
   var isAngelName = name.trim().toLowerCase() === ADMIN_NAME.toLowerCase();
   var cleanPhone = normalizePhone(phone || '');
 
-  // Prevenir que un usuario NO-angel tenga el teléfono del admin
   if (!isAngelName && cleanPhone === ADMIN_PHONE) {
     cleanPhone = '';
   }
 
   if (existing) {
     if (isAngelName) {
-      // El admin siempre tiene su teléfono fijo
       existing.phone = ADMIN_PHONE;
     } else if (cleanPhone) {
       existing.phone = cleanPhone;
     }
+    existing.lastSeen = Date.now();
     return existing;
   }
 
   var newUser = {
     name: name.trim(),
     balanceCents: DEFAULT_BALANCE,
-    phone: isAngelName ? ADMIN_PHONE : cleanPhone
+    phone: isAngelName ? ADMIN_PHONE : cleanPhone,
+    lastSeen: Date.now()
   };
   state.users.push(newUser);
   return newUser;
 }
 
-/* =========================================================
-   ADMIN: debe coincidir NOMBRE + TELÉFONO exactamente
-   con las credenciales de Angel.
-   ========================================================= */
+/* Marca al usuario como activo (throttle 5 segundos) */
+function markActive(name) {
+  if (!name) return;
+  name = name.trim();
+  if (!name) return;
+  var user = findUser(name);
+  if (!user) return;
+  var key = user.name.toLowerCase();
+  var now = Date.now();
+  if (lastActiveSave[key] && (now - lastActiveSave[key]) < 5000) return;
+  lastActiveSave[key] = now;
+  user.lastSeen = now;
+  saveState();
+}
+
+function isUserConnected(u) {
+  return !!(u && u.lastSeen && (Date.now() - u.lastSeen) < CONNECTED_THRESHOLD);
+}
+
 function isAdmin(name, phone) {
   if (!name || !phone) return false;
   if (name.trim().toLowerCase() !== ADMIN_NAME.toLowerCase()) return false;
@@ -358,7 +406,7 @@ function updateBalanceDisplay() {
 }
 
 /* =========================================================
-   PANEL DE ADMINISTRADOR (solo angel + 5326909090)
+   PANEL DE ADMINISTRADOR
    ========================================================= */
 function renderAdminPanel() {
   var a = state.auction;
@@ -386,19 +434,67 @@ function renderUsersList() {
     return;
   }
 
-  var html = '';
-  for (var i = 0; i < state.users.length; i++) {
-    var u = state.users[i];
+  var now = Date.now();
+  var a = state.auction;
+  var leader = computeLeader(a);
+  var leaderName = leader ? leader.name.toLowerCase() : null;
+
+  // Ordenar: conectados primero, luego líder, luego pujando, luego por nombre
+  var sorted = state.users.slice().sort(function(x, y) {
+    var xConn = isUserConnected(x) ? 1 : 0;
+    var yConn = isUserConnected(y) ? 1 : 0;
+    if (yConn !== xConn) return yConn - xConn;
+
+    var xBids = (a && a.bidCounts && a.bidCounts[x.name]) || 0;
+    var yBids = (a && a.bidCounts && a.bidCounts[y.name]) || 0;
+    if (yBids !== xBids) return yBids - xBids;
+
+    return x.name.localeCompare(y.name);
+  });
+
+  // Contadores
+  var connectedCount = 0;
+  var biddingCount = 0;
+  for (var i = 0; i < sorted.length; i++) {
+    if (isUserConnected(sorted[i])) connectedCount++;
+    if (a && a.bidCounts && a.bidCounts[sorted[i].name] > 0) biddingCount++;
+  }
+
+  var html = '<div style="margin-bottom:14px; padding:10px; background:#151a24; border-radius:10px; font-size:0.85rem;">'
+           + '<b style="color:#2ecc8f;">🟢 ' + connectedCount + ' conectados</b>'
+           + ' · <b style="color:#ffc44d;">🎯 ' + biddingCount + ' pujando</b>'
+           + ' · <b>📋 ' + state.users.length + ' registrados</b>'
+           + '</div>';
+
+  for (var j = 0; j < sorted.length; j++) {
+    var u = sorted[j];
     var isAdminUser = u.name.toLowerCase() === ADMIN_NAME.toLowerCase() &&
                       normalizePhone(u.phone) === ADMIN_PHONE;
-    html += '<div class="history-item" style="margin-bottom:8px;">'
+    var connected = isUserConnected(u);
+    var bidCount = (a && a.bidCounts && a.bidCounts[u.name]) || 0;
+    var isBidding = bidCount > 0;
+    var isLeader = leaderName && u.name.toLowerCase() === leaderName;
+
+    var indicators = connected ? '🟢 ' : '⚫ ';
+    if (isLeader) indicators += '🏆 ';
+    else if (isBidding) indicators += '🎯 ';
+
+    var borderStyle = connected ? 'border-left:3px solid #2ecc8f;' : '';
+    if (isLeader) borderStyle = 'border-left:3px solid #ffc44d; background:#1a2135;';
+
+    html += '<div class="history-item" style="margin-bottom:8px; ' + borderStyle + '">'
           + '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">'
-          + '<b>' + escapeHtml(u.name) + (isAdminUser ? ' 👑' : '') + '</b>'
+          + '<b>' + indicators + escapeHtml(u.name) + (isAdminUser ? ' 👑' : '') + '</b>'
           + '<span style="color:#ffc44d; font-weight:bold;">' + money(u.balanceCents) + '</span>'
           + '</div>'
           + (u.phone
-              ? '<div style="font-size:0.75rem; color:#8b96ab; margin-bottom:8px;">📱 ' + escapeHtml(u.phone) + '</div>'
-              : '<div style="font-size:0.75rem; color:#5a6e7a; margin-bottom:8px;">📱 sin número</div>')
+              ? '<div style="font-size:0.75rem; color:#8b96ab; margin-bottom:4px;">📱 ' + escapeHtml(u.phone) + '</div>'
+              : '<div style="font-size:0.75rem; color:#5a6e7a; margin-bottom:4px;">📱 sin número</div>')
+          + (isBidding
+              ? '<div style="font-size:0.8rem; color:#ffc44d; margin-bottom:8px; font-weight:bold;">'
+                + (isLeader ? '🏆 Ganando con ' : '🎯 Pujando: ') + bidCount + ' puja' + (bidCount !== 1 ? 's' : '')
+                + '</div>'
+              : '')
           + '<button class="add-saldo-btn" data-name="' + escapeHtml(u.name) + '" '
           + 'style="width:100%; padding:8px; font-size:0.8rem; background:#2ecc8f; color:#04170f; '
           + 'border:none; border-radius:8px; cursor:pointer; font-weight:bold; font-family:inherit;">'
@@ -408,8 +504,8 @@ function renderUsersList() {
   container.innerHTML = html;
 
   var btns = container.querySelectorAll('.add-saldo-btn');
-  for (var j = 0; j < btns.length; j++) {
-    btns[j].onclick = function() {
+  for (var k = 0; k < btns.length; k++) {
+    btns[k].onclick = function() {
       var name = this.getAttribute('data-name');
       var amount = prompt('¿Cuánto saldo agregar a "' + name + '"? (en dólares, ej: 5)', '5');
       if (amount === null) return;
@@ -478,6 +574,17 @@ function renderAuction(a) {
   $('aPrice').textContent = money(a.priceCents);
   $('aBids').textContent = a.bidCount;
   $('aLeader').textContent = leader ? leader.name : '—';
+
+  // Banner prominente del líder
+  if (leader) {
+    $('leaderName').textContent = leader.name;
+    $('leaderInfo').textContent = leader.bidCount + ' puja' + (leader.bidCount !== 1 ? 's' : '')
+      + ' · Precio actual ' + money(a.priceCents);
+  } else {
+    $('leaderName').textContent = '—';
+    $('leaderInfo').textContent = 'Sin pujas todavía';
+  }
+
   renderBidders(a);
   renderHistory();
 }
@@ -505,8 +612,8 @@ function renderBidders(a) {
   for (var i = 0; i < arr.length; i++) {
     var isLeader = i === 0;
     html += '<div class="history-item' + (isLeader ? ' leader-row' : '') + '">'
-          + '<b>' + escapeHtml(arr[i].name) + '</b>'
-          + (isLeader ? ' 👑' : '')
+          + '<b>' + (isLeader ? '🏆 ' : '🎯 ') + escapeHtml(arr[i].name) + '</b>'
+          + (isLeader ? ' <span style="color:#ffc44d; font-size:0.75rem;">— ganando</span>' : '')
           + ' <span style="float:right; color:#ffc44d;">'
           + arr[i].count + ' puja' + (arr[i].count !== 1 ? 's' : '')
           + '</span></div>';
@@ -572,7 +679,6 @@ function startAuction() {
   $('newName').value = '';
   $('newPhone').value = '';
   $('bidName').value = user.name;
-  // Lo que el usuario escribió, no lo que quedó guardado (para no auto-llenar credenciales admin)
   $('bidPhone').value = phone;
   renderMain();
 }
@@ -623,6 +729,8 @@ function doBid() {
 }
 
 function doAddBalance() {
+  var name = $('bidName').value.trim();
+  if (name) markActive(name);
   var url = 'https://wa.me/' + ADMIN_WHATSAPP + '?text=' + encodeURIComponent(WHATSAPP_MESSAGE);
   window.open(url, '_blank');
 }
@@ -637,6 +745,39 @@ function endAuction() {
   renderMain();
 }
 
+/* =========================================================
+   SINCRONIZACIÓN ENTRE PESTAÑAS
+   (para ver en tiempo real lo que otros usuarios hacen)
+   ========================================================= */
+function refreshFromStorage() {
+  try {
+    var raw = localStorage.getItem(KEY);
+    if (!raw) return;
+    var fresh = JSON.parse(raw);
+    if (!fresh || !fresh.users || fresh.auction === undefined) return;
+    if (JSON.stringify(fresh) === JSON.stringify(state)) return;
+
+    // Guardar valores de inputs
+    var inputs = {};
+    ['bidName', 'bidPhone', 'newName', 'newPhone'].forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) inputs[id] = el.value;
+    });
+
+    state = fresh;
+    renderMain();
+
+    // Restaurar valores de inputs
+    Object.keys(inputs).forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) el.value = inputs[id];
+    });
+
+    updateBalanceDisplay();
+    renderAdminPanel();
+  } catch(e) {}
+}
+
 function init() {
   $('startBtn').onclick = startAuction;
   $('bidBtn').onclick = doBid;
@@ -644,17 +785,22 @@ function init() {
 
   $('bidName').addEventListener('input', function() {
     updateBalanceDisplay();
+    markActive($('bidName').value.trim());
     renderAdminPanel();
   });
   $('bidPhone').addEventListener('input', function() {
     renderAdminPanel();
   });
   $('newName').addEventListener('input', function() {
+    markActive($('newName').value.trim());
     renderAdminPanel();
   });
   $('newPhone').addEventListener('input', function() {
     renderAdminPanel();
   });
+
+  // Sincronización periódica cada 2.5 segundos
+  setInterval(refreshFromStorage, 2500);
 
   renderMain();
 }
