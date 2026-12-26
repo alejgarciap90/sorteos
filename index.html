@@ -6,168 +6,41 @@
 <title>⚡ Gana Ya! ⚡</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; }
-  body {
-    background: #0b0d12;
-    font-family: system-ui, -apple-system, sans-serif;
-    color: #e8edf7;
-    padding: 20px 16px 40px;
-    min-height: 100vh;
-  }
-  .app { max-width: 550px; margin: 0 auto; }
-  .header {
-    background: linear-gradient(135deg, #0A2F44, #1C4E6F);
-    padding: 20px;
-    border-radius: 20px 20px 0 0;
-    text-align: center;
-    border-bottom: 2px solid #C9A03D;
-  }
-  .header h1 { font-size: 1.5rem; color: #fff; }
-  .header p { font-size: 0.75rem; color: #C9A03D; letter-spacing: 1px; }
-  .box {
-    background: #151a24;
-    border-radius: 0 0 20px 20px;
-    padding: 20px;
-  }
-  input {
-    width: 100%;
-    padding: 12px 16px;
-    border-radius: 12px;
-    border: 1.5px solid #252c3b;
-    background: #1c2230;
-    color: #e8edf7;
-    font-family: inherit;
-    font-size: 0.9rem;
-    margin-bottom: 10px;
-  }
-  input:focus { border-color: #5b8cff; outline: none; }
-  .btn {
-    background: #5b8cff;
-    border: none;
-    padding: 12px 20px;
-    border-radius: 12px;
-    font-weight: bold;
-    color: #fff;
-    cursor: pointer;
-    width: 100%;
-    font-size: 1rem;
-    font-family: inherit;
-    margin-bottom: 8px;
-  }
-  .btn:active { transform: scale(0.98); }
-  .btn-green { background: #2ecc8f; color: #04170f; }
-  .btn-gray { background: #1c2230; color: #8b96ab; }
-  .card {
-    background: #1c2230;
-    border-radius: 16px;
-    padding: 16px;
-    margin-bottom: 12px;
-    border-left: 4px solid #5b8cff;
-  }
-  .card h3 { margin-bottom: 8px; font-size: 1.05rem; }
-  .stats { display: flex; gap: 8px; margin-top: 10px; }
-  .stat {
-    flex: 1;
-    background: #151a24;
-    border-radius: 10px;
-    padding: 10px;
-    text-align: center;
-  }
-  .stat span { display: block; font-size: 0.7rem; color: #8b96ab; text-transform: uppercase; }
-  .stat strong { font-size: 1.1rem; color: #ffc44d; }
-  .timer {
-    text-align: center;
-    font-size: 2.4rem;
-    font-weight: bold;
-    color: #5b8cff;
-    margin: 10px 0;
-    font-variant-numeric: tabular-nums;
-    font-family: ui-monospace, monospace;
-    letter-spacing: 2px;
-  }
-  .timer.urgent { color: #ff5c6c; }
-  .bid-btn {
-    background: linear-gradient(135deg, #5b8cff, #7c5cff);
-    color: #fff;
-    border: none;
-    padding: 20px;
-    border-radius: 16px;
-    font-size: 1.3rem;
-    font-weight: bold;
-    cursor: pointer;
-    width: 100%;
-    font-family: inherit;
-    margin-bottom: 8px;
-  }
-  .bid-btn:active { transform: scale(0.98); }
-  .history-item {
-    background: #151a24;
-    border-radius: 10px;
-    padding: 8px 12px;
-    margin-bottom: 6px;
-    font-size: 0.85rem;
-  }
-  .history-item.leader-row {
-    border-left: 3px solid #ffc44d;
-    background: #1a2135;
-  }
-  .hint {
-    color: #8b96ab;
-    font-size: 0.8rem;
-    text-align: center;
-    margin: 8px 0;
-  }
-  .balance-info {
-    background: #151a24;
-    border-radius: 10px;
-    padding: 10px;
-    text-align: center;
-    margin-bottom: 10px;
-    font-size: 0.9rem;
-  }
-  .winner-card {
-    background: #1c2230;
-    border-radius: 16px;
-    padding: 16px;
-    margin-bottom: 12px;
-    border-left: 4px solid #ffc44d;
-    text-align: center;
-  }
-  .winner-card h3 { color: #ffc44d; margin-bottom: 6px; }
-  .winner-card p { margin: 4px 0; font-size: 0.9rem; color: #c8d2e0; }
-  .admin-badge {
-    background: #ffc44d;
-    color: #0A2F44;
-    padding: 2px 8px;
-    border-radius: 20px;
-    font-size: 0.7rem;
-    font-weight: bold;
-    margin-left: 6px;
-  }
-  .leader-card {
-    background: linear-gradient(135deg, #1c2230, #2a3445);
-    border: 1.5px solid #ffc44d;
-    border-radius: 16px;
-    padding: 18px;
-    margin-bottom: 12px;
-    text-align: center;
-  }
-  .leader-card .label {
-    font-size: 0.7rem;
-    color: #8b96ab;
-    text-transform: uppercase;
-    letter-spacing: 1.5px;
-    margin-bottom: 6px;
-  }
-  .leader-card .name {
-    font-size: 1.4rem;
-    font-weight: 800;
-    color: #ffc44d;
-    margin-bottom: 4px;
-  }
-  .leader-card .info {
-    font-size: 0.8rem;
-    color: #8b96ab;
-  }
+  body { background:#0b0d12; font-family:system-ui,-apple-system,sans-serif; color:#e8edf7; padding:20px 16px 40px; min-height:100vh; }
+  .app { max-width:550px; margin:0 auto; }
+  .header { background:linear-gradient(135deg,#0A2F44,#1C4E6F); padding:20px; border-radius:20px 20px 0 0; text-align:center; border-bottom:2px solid #C9A03D; }
+  .header h1 { font-size:1.5rem; color:#fff; }
+  .header p { font-size:0.75rem; color:#C9A03D; letter-spacing:1px; }
+  .box { background:#151a24; border-radius:0 0 20px 20px; padding:20px; }
+  input { width:100%; padding:12px 16px; border-radius:12px; border:1.5px solid #252c3b; background:#1c2230; color:#e8edf7; font-family:inherit; font-size:0.9rem; margin-bottom:10px; }
+  input:focus { border-color:#5b8cff; outline:none; }
+  .btn { background:#5b8cff; border:none; padding:12px 20px; border-radius:12px; font-weight:bold; color:#fff; cursor:pointer; width:100%; font-size:1rem; font-family:inherit; margin-bottom:8px; }
+  .btn:active { transform:scale(0.98); }
+  .btn-green { background:#2ecc8f; color:#04170f; }
+  .btn-gray { background:#1c2230; color:#8b96ab; }
+  .card { background:#1c2230; border-radius:16px; padding:16px; margin-bottom:12px; border-left:4px solid #5b8cff; }
+  .card h3 { margin-bottom:8px; font-size:1.05rem; }
+  .stats { display:flex; gap:8px; margin-top:10px; }
+  .stat { flex:1; background:#151a24; border-radius:10px; padding:10px; text-align:center; }
+  .stat span { display:block; font-size:0.7rem; color:#8b96ab; text-transform:uppercase; }
+  .stat strong { font-size:1.1rem; color:#ffc44d; }
+  .timer { text-align:center; font-size:2.4rem; font-weight:bold; color:#5b8cff; margin:10px 0; font-variant-numeric:tabular-nums; font-family:ui-monospace,monospace; letter-spacing:2px; }
+  .timer.urgent { color:#ff5c6c; }
+  .bid-btn { background:linear-gradient(135deg,#5b8cff,#7c5cff); color:#fff; border:none; padding:20px; border-radius:16px; font-size:1.3rem; font-weight:bold; cursor:pointer; width:100%; font-family:inherit; margin-bottom:8px; }
+  .bid-btn:active { transform:scale(0.98); }
+  .history-item { background:#151a24; border-radius:10px; padding:8px 12px; margin-bottom:6px; font-size:0.85rem; }
+  .history-item.leader-row { border-left:3px solid #ffc44d; background:#1a2135; }
+  .hint { color:#8b96ab; font-size:0.8rem; text-align:center; margin:8px 0; }
+  .balance-info { background:#151a24; border-radius:10px; padding:10px; text-align:center; margin-bottom:10px; font-size:0.9rem; }
+  .winner-card { background:#1c2230; border-radius:16px; padding:16px; margin-bottom:12px; border-left:4px solid #ffc44d; text-align:center; }
+  .winner-card h3 { color:#ffc44d; margin-bottom:6px; }
+  .winner-card p { margin:4px 0; font-size:0.9rem; color:#c8d2e0; }
+  .admin-badge { background:#ffc44d; color:#0A2F44; padding:2px 8px; border-radius:20px; font-size:0.7rem; font-weight:bold; margin-left:6px; }
+  .leader-card { background:linear-gradient(135deg,#1c2230,#2a3445); border:1.5px solid #ffc44d; border-radius:16px; padding:18px; margin-bottom:12px; text-align:center; }
+  .leader-card .label { font-size:0.7rem; color:#8b96ab; text-transform:uppercase; letter-spacing:1.5px; margin-bottom:6px; }
+  .leader-card .name { font-size:1.4rem; font-weight:800; color:#ffc44d; margin-bottom:4px; }
+  .leader-card .info { font-size:0.8rem; color:#8b96ab; }
+  .loading { text-align:center; padding:40px; color:#8b96ab; }
 </style>
 </head>
 <body>
@@ -178,13 +51,14 @@
   </div>
   <div class="box">
 
+    <div id="loadingMsg" class="loading">🔄 Conectando...</div>
     <div id="lastResult" style="display:none"></div>
 
-    <div id="createForm">
+    <div id="createForm" style="display:none">
       <div class="card">
         <h3>🎁 Obten 100 USDT</h3>
-        <input id="newName" placeholder="Tu nombre para participar">
-        <input id="newPhone" type="tel" placeholder="Tu número para participar">
+        <input id="newName" placeholder="Tu nombre para participar" aria-label="Tu nombre para participar" autocomplete="off">
+        <input id="newPhone" type="tel" inputmode="tel" placeholder="Tu número para participar" aria-label="Tu número para participar" autocomplete="off">
         <button class="btn btn-green" id="startBtn">🚀 Iniciar</button>
       </div>
     </div>
@@ -208,8 +82,8 @@
       <div class="card">
         <div class="timer" id="timer">24:00:00</div>
         <p class="hint">Cada puja cuesta $1 · Sube 1¢ · Agrega 10 min</p>
-        <input id="bidName" placeholder="Tu nombre para participar">
-        <input id="bidPhone" type="tel" placeholder="Tu número de WhatsApp">
+        <input id="bidName" placeholder="Tu nombre para participar" aria-label="Tu nombre para pujar" autocomplete="off">
+        <input id="bidPhone" type="tel" inputmode="tel" placeholder="Tu número de WhatsApp" aria-label="Tu número de WhatsApp" autocomplete="off">
         <div class="balance-info" id="balanceInfo">Ingresa tu nombre para ver tu saldo</div>
         <button class="bid-btn" id="bidBtn">PUJAR ($1)</button>
         <button class="btn btn-gray" id="addBalanceBtn">💰 Solicitar saldo (WhatsApp)</button>
@@ -226,12 +100,11 @@
       </div>
     </div>
 
-    <!-- Panel de administrador (solo angelno + 5353269090) -->
     <div id="adminPanel" style="display:none">
       <div class="card" style="border-left-color:#ffc44d;">
-        <h3>👑 Panel de administrador <span class="admin-badge">ANGELNO</span></h3>
+        <h3>👑 Panel de administrador <span class="admin-badge">ADMIN</span></h3>
         <p class="hint" style="text-align:left; margin-bottom:12px;">
-          Usuarios conectados y pujando en tiempo real. Pulsa "+ Agregar saldo" para acreditar dinero.
+          Solo visible cuando los campos coinciden con las credenciales de admin.
         </p>
         <div id="usersList"></div>
       </div>
@@ -240,110 +113,156 @@
   </div>
 </div>
 
-<script>
-var KEY = 'ganaYa_v4';
-var ADMIN_SESSION_KEY = 'ganaYa_admin_session';
-var DEFAULT_BALANCE = 0;
-var INITIAL_PRICE_CENTS = 100;
-var BID_COST = 100;
-var BID_INCREMENT = 1;
-var INITIAL_TIME = 24 * 60 * 60 * 1000;
-var EXTEND_TIME = 10 * 60 * 1000;
-var ADMIN_NAME = 'angelno';
-var ADMIN_PHONE = '5353269090';
-var ADMIN_WHATSAPP = ADMIN_PHONE;
-var WHATSAPP_MESSAGE = 'hola quiero comprar saldo para participar en el sorteo';
-var PRIZE_TITLE = '100 USDT';
-var CONNECTED_THRESHOLD = 5 * 60 * 1000;
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import {
+  getDatabase,
+  ref,
+  onValue,
+  set,
+  push,
+  remove,
+  runTransaction,
+  query,
+  limitToLast
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
 
-var state = loadState();
-var timerInterval = null;
-var registerTimer = null;
+/* =========================================================================
+   TU CONFIGURACIÓN REAL DE FIREBASE
+   ========================================================================= */
+const firebaseConfig = {
+  apiKey: "AIzaSyDh3gEBoZPKKOgDfvcCniAaE1f9UvcSC_g",
+  authDomain: "sorteomultigame.firebaseapp.com",
+  databaseURL: "https://sorteomultigame-default-rtdb.firebaseio.com",
+  projectId: "sorteomultigame",
+  storageBucket: "sorteomultigame.firebasestorage.app",
+  messagingSenderId: "901198233092",
+  appId: "1:901198233092:web:e75b6e6e875e317bbeff51",
+  measurementId: "G-1CSTLD6C6L"
+};
 
-function normalizePhone(p) {
-  return String(p || '').replace(/\D/g, '');
-}
+/* =========================================================================
+   CONFIGURACIÓN DE LA APP
+   ========================================================================= */
+const BID_COST            = 100;
+const BID_INCREMENT       = 1;
+const INITIAL_TIME        = 24 * 60 * 60 * 1000;
+const EXTEND_TIME         = 10 * 60 * 1000;
+const CONNECTED_THRESHOLD = 5 * 60 * 1000;
+const PRIZE_TITLE         = '100 USDT';
 
-function ensureAdmin(s) {
-  for (var i = 0; i < s.users.length; i++) {
-    var u = s.users[i];
-    if (u.name.toLowerCase() === ADMIN_NAME.toLowerCase()) {
-      u.phone = ADMIN_PHONE;
-      return;
-    }
-  }
-  s.users.push({ name: ADMIN_NAME, balanceCents: 0, phone: ADMIN_PHONE });
-}
+const ADMIN_NAME     = 'angelno';
+const ADMIN_PHONE    = '5353269090';
+const ADMIN_WHATSAPP = ADMIN_PHONE;
+const WHATSAPP_MESSAGE = 'hola quiero comprar saldo para participar en el sorteo';
 
-function loadState() {
-  try {
-    var raw = localStorage.getItem(KEY);
-    if (raw) {
-      var s = JSON.parse(raw);
-      if (s && s.users && s.auction !== undefined) {
-        ensureAdmin(s);
-        return s;
-      }
-    }
-  } catch(e) {}
-  var fresh = { users: [], auction: null, history: [] };
-  ensureAdmin(fresh);
-  return fresh;
-}
+const WIN_MODE = 'last_bid';
 
-function saveState() {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e) {}
-}
+/* =========================================================================
+   INIT FIREBASE
+   ========================================================================= */
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+const stateRef = ref(db, 'ganaYa/state');
+const historyRef = ref(db, 'ganaYa/history');
 
-function money(c) { return '$' + (c/100).toFixed(2); }
+/* =========================================================================
+   ESTADO GLOBAL
+   ========================================================================= */
+let state = { users: {}, auction: null, history: [] };
+let timerInterval = null;
+let historyInterval = null;
+let registerTimer = null;
+let serverTimeOffset = 0;
+let stateLoaded = false;
+
+/* =========================================================================
+   UTILIDADES
+   ========================================================================= */
+function normalizePhone(p) { return String(p || '').replace(/\D/g, ''); }
+function money(c) { return '$' + (c / 100).toFixed(2); }
 function $(id) { return document.getElementById(id); }
+function now() { return Date.now() + serverTimeOffset; }
 
 function escapeHtml(s) {
   return String(s || '').replace(/[&<>"']/g, function(c) {
-    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c];
   });
 }
 
-function findUser(name) {
-  var key = name.trim().toLowerCase();
-  if (!key) return null;
-  for (var i = 0; i < state.users.length; i++) {
-    if (state.users[i].name.toLowerCase() === key) return state.users[i];
-  }
-  return null;
+function fmtTime(ms) {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  return (h < 10 ? '0' : '') + h + ':' +
+         (m < 10 ? '0' : '') + m + ':' +
+         (s < 10 ? '0' : '') + s;
 }
 
-function getOrCreateUser(name, phone) {
-  var existing = findUser(name);
-  var isAngelName = name.trim().toLowerCase() === ADMIN_NAME.toLowerCase();
-  var cleanPhone = normalizePhone(phone || '');
+onValue(ref(db, '.info/serverTimeOffset'), (snap) => {
+  serverTimeOffset = snap.val() || 0;
+});
 
-  if (!isAngelName && cleanPhone === ADMIN_PHONE) {
-    cleanPhone = '';
+/* =========================================================================
+   LISTENERS EN TIEMPO REAL
+   ========================================================================= */
+onValue(stateRef, (snap) => {
+  const fresh = snap.val();
+  if (!fresh) {
+    set(stateRef, { users: {}, auction: null }).catch(() => {});
+    return;
   }
+  state.users = fresh.users || {};
+  state.auction = fresh.auction;
+  stateLoaded = true;
+  ensureAdminUser();
+  renderMain();
+}, (err) => {
+  $('loadingMsg').style.display = 'block';
+  $('loadingMsg').textContent = '❌ Error de conexión: ' + err.message;
+  $('loadingMsg').style.color = '#ff5c6c';
+});
 
-  if (existing) {
-    if (isAngelName) {
-      existing.phone = ADMIN_PHONE;
-    } else if (cleanPhone) {
-      existing.phone = cleanPhone;
+onValue(query(historyRef, limitToLast(50)), (snap) => {
+  const hist = [];
+  snap.forEach((child) => { hist.unshift(child.val()); });
+  state.history = hist;
+  renderHistory();
+});
+
+/* =========================================================================
+   USUARIOS
+   ========================================================================= */
+function findUserByPhone(phone) {
+  const key = normalizePhone(phone);
+  if (!key) return null;
+  return state.users[key] || null;
+}
+
+function ensureAdminUser() {
+  if (state.users[ADMIN_PHONE]) return;
+  runTransaction(ref(db, 'ganaYa/state/users/' + ADMIN_PHONE), (u) => {
+    if (u) return u;
+    return { name: ADMIN_NAME, balanceCents: 0, lastSeen: 0 };
+  }).catch(() => {});
+}
+
+function updateLastSeen(name, phone) {
+  const key = normalizePhone(phone);
+  if (!key || key.length < 8) return;
+  runTransaction(ref(db, 'ganaYa/state/users/' + key), (u) => {
+    if (u) {
+      u.lastSeen = now();
+      if (name) u.name = name;
+      return u;
     }
-    existing.lastSeen = Date.now();
-    return existing;
-  }
-
-  var newUser = {
-    name: name.trim(),
-    balanceCents: DEFAULT_BALANCE,
-    phone: isAngelName ? ADMIN_PHONE : cleanPhone,
-    lastSeen: Date.now()
-  };
-  state.users.push(newUser);
-  return newUser;
+    return { name: name || key, balanceCents: 0, lastSeen: now() };
+  }).catch(() => {});
 }
 
 function isUserConnected(u) {
-  return !!(u && u.lastSeen && (Date.now() - u.lastSeen) < CONNECTED_THRESHOLD);
+  return !!(u && u.lastSeen && (now() - u.lastSeen) < CONNECTED_THRESHOLD);
 }
 
 function isAdmin(name, phone) {
@@ -352,252 +271,228 @@ function isAdmin(name, phone) {
   return normalizePhone(phone) === ADMIN_PHONE;
 }
 
-function fmtTime(ms) {
-  var total = Math.max(0, Math.ceil(ms / 1000));
-  var h = Math.floor(total / 3600);
-  var m = Math.floor((total % 3600) / 60);
-  var s = total % 60;
-  return (h < 10 ? '0' : '') + h + ':'
-       + (m < 10 ? '0' : '') + m + ':'
-       + (s < 10 ? '0' : '') + s;
-}
-
 function computeLeader(a) {
   if (!a || !a.bidCounts) return null;
-  var bestName = null, bestCount = 0, bestTime = 0;
-  for (var name in a.bidCounts) {
-    if (!a.bidCounts.hasOwnProperty(name)) continue;
-    var count = a.bidCounts[name];
-    var time = (a.lastBidTime && a.lastBidTime[name]) || 0;
+
+  if (WIN_MODE === 'last_bid') {
+    if (!a.lastBidder) return null;
+    const key = a.lastBidder;
+    const cnt = a.bidCounts[key];
+    if (!cnt) return null;
+    const u = state.users[key];
+    return { phoneKey: key, name: u ? u.name : key, bidCount: cnt };
+  }
+
+  let bestKey = null, bestCount = 0, bestTime = 0;
+  for (const key in a.bidCounts) {
+    if (!Object.prototype.hasOwnProperty.call(a.bidCounts, key)) continue;
+    const count = a.bidCounts[key];
+    const time = (a.lastBidTime && a.lastBidTime[key]) || 0;
     if (count > bestCount || (count === bestCount && time > bestTime)) {
-      bestName = name; bestCount = count; bestTime = time;
+      bestKey = key; bestCount = count; bestTime = time;
     }
   }
-  if (!bestName) return null;
-  return { name: bestName, bidCount: bestCount };
+  if (!bestKey) return null;
+  const user = state.users[bestKey];
+  return { phoneKey: bestKey, name: user ? user.name : bestKey, bidCount: bestCount };
 }
 
 function updateBalanceDisplay() {
-  var name = $('bidName').value.trim();
-  if (!name) {
+  const name = $('bidName').value.trim();
+  const phone = $('bidPhone').value.trim();
+  if (!name && !phone) {
     $('balanceInfo').textContent = 'Ingresa tu nombre para ver tu saldo';
     return;
   }
-  var user = findUser(name);
+  let user = phone ? findUserByPhone(phone) : null;
+  if (!user && name) {
+    for (const k in state.users) {
+      if (!Object.prototype.hasOwnProperty.call(state.users, k)) continue;
+      if (state.users[k].name.toLowerCase() === name.toLowerCase()) {
+        user = state.users[k]; break;
+      }
+    }
+  }
   if (user) {
     $('balanceInfo').textContent = '💰 ' + user.name + ' tiene: ' + money(user.balanceCents);
   } else {
-    $('balanceInfo').textContent = '👋 Nuevo: ' + name + ' (necesita recargar saldo)';
+    $('balanceInfo').textContent = '👋 Nuevo: ' + (name || phone) + ' (necesita recargar saldo)';
   }
 }
 
-/* =========================================================
-   REGISTRO AUTOMÁTICO AL ESCRIBIR NOMBRE + TELÉFONO
-   ========================================================= */
+/* =========================================================================
+   REGISTRO / HEARTBEAT
+   ========================================================================= */
 function getActiveInputs() {
-  var a = state.auction;
+  const a = state.auction;
   if (a && a.status === 'active') {
-    return {
-      name: $('bidName').value.trim(),
-      phone: $('bidPhone').value.trim()
-    };
-  } else {
-    return {
-      name: $('newName').value.trim(),
-      phone: $('newPhone').value.trim()
-    };
+    return { name: $('bidName').value.trim(), phone: $('bidPhone').value.trim() };
   }
+  return { name: $('newName').value.trim(), phone: $('newPhone').value.trim() };
 }
 
 function doRegisterFromInputs() {
-  var inputs = getActiveInputs();
+  const inputs = getActiveInputs();
   if (!inputs.name) return;
   if (normalizePhone(inputs.phone).length < 8) return;
-
-  var user = getOrCreateUser(inputs.name, inputs.phone);
-  user.lastSeen = Date.now();
-  saveState();
-  updateBalanceDisplay();
-  renderAdminPanel();
+  updateLastSeen(inputs.name, inputs.phone);
 }
 
 function scheduleRegister() {
   clearTimeout(registerTimer);
-  registerTimer = setTimeout(doRegisterFromInputs, 1000);
+  registerTimer = setTimeout(() => {
+    doRegisterFromInputs();
+    if (isAdminFromInputs()) renderUsersList();
+  }, 1000);
 }
 
-/* =========================================================
-   SESIÓN DE ADMIN (persistente)
-   ========================================================= */
-function saveAdminSession() {
-  try { localStorage.setItem(ADMIN_SESSION_KEY, '1'); } catch(e) {}
-}
-function clearAdminSession() {
-  try { localStorage.removeItem(ADMIN_SESSION_KEY); } catch(e) {}
-}
-function hasAdminSession() {
-  try { return localStorage.getItem(ADMIN_SESSION_KEY) === '1'; } catch(e) { return false; }
-}
-function restoreAdminSession() {
-  if (!hasAdminSession()) return;
-  var a = state.auction;
-  if (a && a.status === 'active') {
-    $('bidName').value = ADMIN_NAME;
-    $('bidPhone').value = ADMIN_PHONE;
-  } else {
-    $('newName').value = ADMIN_NAME;
-    $('newPhone').value = ADMIN_PHONE;
-  }
+function isAdminFromInputs() {
+  const inputs = getActiveInputs();
+  return isAdmin(inputs.name, inputs.phone);
 }
 
-/* =========================================================
-   PANEL DE ADMINISTRADOR
-   ========================================================= */
+/* =========================================================================
+   PANEL ADMIN
+   ========================================================================= */
 function renderAdminPanel() {
-  var a = state.auction;
-  var name = '', phone = '';
-  if (a && a.status === 'active') {
-    name = $('bidName').value.trim();
-    phone = $('bidPhone').value.trim();
-  } else {
-    name = $('newName').value.trim();
-    phone = $('newPhone').value.trim();
-  }
-
-  if (isAdmin(name, phone)) {
-    $('adminPanel').style.display = 'block';
-    renderUsersList();
-    saveAdminSession();
-  } else if (hasAdminSession()) {
-    // Sesión persistente: sigue siendo admin mientras no cambien las credenciales
-    $('adminPanel').style.display = 'block';
-    renderUsersList();
-  } else {
-    $('adminPanel').style.display = 'none';
-  }
+  const shouldShow = isAdminFromInputs();
+  const wasVisible = $('adminPanel').style.display === 'block';
+  $('adminPanel').style.display = shouldShow ? 'block' : 'none';
+  if (shouldShow && !wasVisible) renderUsersList();
 }
 
 function renderUsersList() {
-  var container = $('usersList');
-  if (state.users.length === 0) {
+  const container = $('usersList');
+  if (!container) return;
+  const userKeys = Object.keys(state.users);
+  if (userKeys.length === 0) {
     container.innerHTML = '<p class="hint">Aún no hay usuarios registrados</p>';
     return;
   }
 
-  var a = state.auction;
-  var leader = computeLeader(a);
-  var leaderName = leader ? leader.name.toLowerCase() : null;
+  const a = state.auction;
+  const leader = computeLeader(a);
+  const leaderKey = leader ? leader.phoneKey : null;
 
-  var sorted = state.users.slice().sort(function(x, y) {
-    var xConn = isUserConnected(x) ? 1 : 0;
-    var yConn = isUserConnected(y) ? 1 : 0;
+  const sortedKeys = userKeys.slice().sort((kx, ky) => {
+    const x = state.users[kx], y = state.users[ky];
+    const xConn = isUserConnected(x) ? 1 : 0;
+    const yConn = isUserConnected(y) ? 1 : 0;
     if (yConn !== xConn) return yConn - xConn;
-
-    var xBids = (a && a.bidCounts && a.bidCounts[x.name]) || 0;
-    var yBids = (a && a.bidCounts && a.bidCounts[y.name]) || 0;
+    const xBids = (a && a.bidCounts && a.bidCounts[kx]) || 0;
+    const yBids = (a && a.bidCounts && a.bidCounts[ky]) || 0;
     if (yBids !== xBids) return yBids - xBids;
-
     return x.name.localeCompare(y.name);
   });
 
-  var connectedCount = 0;
-  var biddingCount = 0;
-  for (var i = 0; i < sorted.length; i++) {
-    if (isUserConnected(sorted[i])) connectedCount++;
-    if (a && a.bidCounts && a.bidCounts[sorted[i].name] > 0) biddingCount++;
+  let connectedCount = 0, biddingCount = 0;
+  for (let i = 0; i < sortedKeys.length; i++) {
+    if (isUserConnected(state.users[sortedKeys[i]])) connectedCount++;
+    if (a && a.bidCounts && a.bidCounts[sortedKeys[i]] > 0) biddingCount++;
   }
 
-  var html = '<div style="margin-bottom:14px; padding:10px; background:#151a24; border-radius:10px; font-size:0.85rem;">'
+  let html = '<div style="margin-bottom:14px;padding:10px;background:#151a24;border-radius:10px;font-size:0.85rem;">'
            + '<b style="color:#2ecc8f;">🟢 ' + connectedCount + ' conectados</b>'
            + ' · <b style="color:#ffc44d;">🎯 ' + biddingCount + ' pujando</b>'
-           + ' · <b>📋 ' + state.users.length + ' registrados</b>'
+           + ' · <b>📋 ' + userKeys.length + ' registrados</b>'
            + '</div>';
 
-  for (var j = 0; j < sorted.length; j++) {
-    var u = sorted[j];
-    var isAdminUser = u.name.toLowerCase() === ADMIN_NAME.toLowerCase() &&
-                      normalizePhone(u.phone) === ADMIN_PHONE;
-    var connected = isUserConnected(u);
-    var bidCount = (a && a.bidCounts && a.bidCounts[u.name]) || 0;
-    var isBidding = bidCount > 0;
-    var isLeader = leaderName && u.name.toLowerCase() === leaderName;
+  if (a && a.status === 'active') {
+    html += '<button class="admin-action-btn" data-action="end-auction" '
+          + 'style="width:100%;padding:10px;background:#ff5c6c;color:#fff;border:none;border-radius:10px;cursor:pointer;font-weight:bold;font-family:inherit;margin-bottom:8px;">'
+          + '🏁 Finalizar subasta ahora</button>';
+  }
+  html += '<button class="admin-action-btn" data-action="reset-all" '
+        + 'style="width:100%;padding:10px;background:#1c2230;color:#8b96ab;border:1px solid #252c3b;border-radius:10px;cursor:pointer;font-family:inherit;margin-bottom:12px;font-size:0.85rem;">'
+        + '🗑️ Reiniciar todo</button>';
 
-    var indicators = connected ? '🟢 ' : '⚫ ';
+  for (let j = 0; j < sortedKeys.length; j++) {
+    const key = sortedKeys[j];
+    const u = state.users[key];
+    const isAdminUser = key === ADMIN_PHONE;
+    const connected = isUserConnected(u);
+    const bidCount = (a && a.bidCounts && a.bidCounts[key]) || 0;
+    const isBidding = bidCount > 0;
+    const isLeader = leaderKey && key === leaderKey;
+
+    let indicators = connected ? '🟢 ' : '⚫ ';
     if (isLeader) indicators += '🏆 ';
     else if (isBidding) indicators += '🎯 ';
 
-    var borderStyle = connected ? 'border-left:3px solid #2ecc8f;' : '';
-    if (isLeader) borderStyle = 'border-left:3px solid #ffc44d; background:#1a2135;';
+    let borderStyle = connected ? 'border-left:3px solid #2ecc8f;' : '';
+    if (isLeader) borderStyle = 'border-left:3px solid #ffc44d;background:#1a2135;';
 
-    var lastSeenText = '';
+    let lastSeenText = 'nunca';
     if (u.lastSeen) {
-      var secs = Math.round((Date.now() - u.lastSeen) / 1000);
+      const secs = Math.round((now() - u.lastSeen) / 1000);
       if (secs < 10) lastSeenText = 'ahora mismo';
       else if (secs < 60) lastSeenText = 'hace ' + secs + 's';
-      else if (secs < 3600) lastSeenText = 'hace ' + Math.round(secs/60) + 'm';
-      else if (secs < 86400) lastSeenText = 'hace ' + Math.round(secs/3600) + 'h';
-      else lastSeenText = 'hace ' + Math.round(secs/86400) + 'd';
-    } else {
-      lastSeenText = 'nunca';
+      else if (secs < 3600) lastSeenText = 'hace ' + Math.round(secs / 60) + 'm';
+      else if (secs < 86400) lastSeenText = 'hace ' + Math.round(secs / 3600) + 'h';
+      else lastSeenText = 'hace ' + Math.round(secs / 86400) + 'd';
     }
 
-    html += '<div class="history-item" style="margin-bottom:8px; ' + borderStyle + '">'
-          + '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">'
+    html += '<div class="history-item" style="margin-bottom:8px;' + borderStyle + '">'
+          + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">'
           + '<b>' + indicators + escapeHtml(u.name) + (isAdminUser ? ' 👑' : '') + '</b>'
-          + '<span style="color:#ffc44d; font-weight:bold;">' + money(u.balanceCents) + '</span>'
+          + '<span style="color:#ffc44d;font-weight:bold;">' + money(u.balanceCents) + '</span>'
           + '</div>'
-          + (u.phone
-              ? '<div style="font-size:0.75rem; color:#8b96ab; margin-bottom:2px;">📱 ' + escapeHtml(u.phone) + '</div>'
-              : '<div style="font-size:0.75rem; color:#5a6e7a; margin-bottom:2px;">📱 sin número</div>')
-          + '<div style="font-size:0.7rem; color:#5a6e7a; margin-bottom:8px;">🕒 ' + lastSeenText + '</div>'
+          + '<div style="font-size:0.75rem;color:#8b96ab;margin-bottom:2px;">📱 ' + escapeHtml(key) + '</div>'
+          + '<div style="font-size:0.7rem;color:#5a6e7a;margin-bottom:8px;">🕒 ' + lastSeenText + '</div>'
           + (isBidding
-              ? '<div style="font-size:0.8rem; color:#ffc44d; margin-bottom:8px; font-weight:bold;">'
-                + (isLeader ? '🏆 Ganando con ' : '🎯 Pujando: ') + bidCount + ' puja' + (bidCount !== 1 ? 's' : '')
-                + '</div>'
+              ? '<div style="font-size:0.8rem;color:#ffc44d;margin-bottom:8px;font-weight:bold;">'
+                + (isLeader ? '🏆 Ganando con ' : '🎯 Pujando: ') + bidCount + ' puja' + (bidCount !== 1 ? 's' : '') + '</div>'
               : '')
-          + '<button class="add-saldo-btn" data-name="' + escapeHtml(u.name) + '" '
-          + 'style="width:100%; padding:8px; font-size:0.8rem; background:#2ecc8f; color:#04170f; '
-          + 'border:none; border-radius:8px; cursor:pointer; font-weight:bold; font-family:inherit;">'
+          + '<button class="add-saldo-btn" data-phone="' + escapeHtml(key) + '" '
+          + 'style="width:100%;padding:8px;font-size:0.8rem;background:#2ecc8f;color:#04170f;border:none;border-radius:8px;cursor:pointer;font-weight:bold;font-family:inherit;">'
           + '+ Agregar saldo</button>'
           + '</div>';
   }
   container.innerHTML = html;
 
-  var btns = container.querySelectorAll('.add-saldo-btn');
-  for (var k = 0; k < btns.length; k++) {
-    btns[k].onclick = function() {
-      try {
-        var name = this.getAttribute('data-name');
-        if (!name) { alert('Usuario no válido'); return; }
-        var amount = prompt('¿Cuánto saldo agregar a "' + name + '"? (en dólares, ej: 5)', '5');
-        if (amount === null) return;
-        var num = parseFloat(amount);
-        if (isNaN(num) || num <= 0) {
-          alert('Cantidad inválida');
-          return;
+  container.querySelectorAll('.add-saldo-btn').forEach((btn) => {
+    btn.onclick = function() {
+      const phoneKey = this.getAttribute('data-phone');
+      if (!phoneKey) return;
+      const u = state.users[phoneKey];
+      if (!u) { alert('Usuario no encontrado'); return; }
+      const amount = prompt('¿Cuánto saldo agregar a "' + u.name + '" (' + phoneKey + ')? (en dólares)', '5');
+      if (amount === null) return;
+      const num = parseFloat(amount);
+      if (isNaN(num) || num <= 0) { alert('Cantidad inválida'); return; }
+
+      runTransaction(ref(db, 'ganaYa/state/users/' + phoneKey + '/balanceCents'), (bal) => {
+        return (bal || 0) + Math.round(num * 100);
+      }).then((result) => {
+        if (result.committed) alert('✅ Se agregaron $' + num.toFixed(2) + ' a ' + u.name);
+        else alert('No se pudo agregar (conflicto)');
+      }).catch((err) => alert('Error: ' + err.message));
+    };
+  });
+
+  container.querySelectorAll('.admin-action-btn').forEach((btn) => {
+    btn.onclick = function() {
+      const action = this.getAttribute('data-action');
+      if (action === 'end-auction') {
+        if (confirm('¿Finalizar la subasta ahora?')) endAuction();
+      } else if (action === 'reset-all') {
+        if (confirm('⚠️ Borra TODOS los datos (usuarios, saldo, historial). ¿Seguro?')) {
+          set(stateRef, { users: {}, auction: null })
+            .then(() => remove(historyRef))
+            .catch((err) => alert('Error: ' + err.message));
         }
-        var user = findUser(name);
-        if (!user) {
-          alert('Usuario no encontrado');
-          return;
-        }
-        user.balanceCents += Math.round(num * 100);
-        saveState();
-        renderUsersList();
-        updateBalanceDisplay();
-        alert('✅ Se agregaron $' + num.toFixed(2) + ' a ' + name);
-      } catch(err) {
-        alert('Error al agregar saldo: ' + err.message);
       }
     };
-  }
+  });
 }
 
-/* =========================================================
+/* =========================================================================
    RENDER PRINCIPAL
-   ========================================================= */
+   ========================================================================= */
 function renderMain() {
-  var a = state.auction;
+  if (!stateLoaded) return;
+  $('loadingMsg').style.display = 'none';
+  const a = state.auction;
 
   if (a && a.status === 'active') {
     $('createForm').style.display = 'none';
@@ -611,12 +506,12 @@ function renderMain() {
     stopTimer();
 
     if (a && a.status === 'ended') {
-      var w = computeLeader(a);
-      var html = '<div class="winner-card">';
+      const w = computeLeader(a);
+      let html = '<div class="winner-card">';
       if (w) {
         html += '<h3>🏆 ' + escapeHtml(w.name) + ' ganó</h3>';
         html += '<p><b>Premio:</b> ' + escapeHtml(a.title) + '</p>';
-        html += '<p><b>Precio final:</b> ' + money(a.priceCents) + ' · <b>Pujas:</b> ' + w.bidCount + '</p>';
+        html += '<p><b>Precio final:</b> ' + money(a.priceCents) + ' · <b>Pujas del ganador:</b> ' + w.bidCount + '</p>';
       } else {
         html += '<h3>Sin participantes</h3>';
         html += '<p>' + escapeHtml(a.title) + '</p>';
@@ -634,7 +529,7 @@ function renderMain() {
 }
 
 function renderAuction(a) {
-  var leader = computeLeader(a);
+  const leader = computeLeader(a);
   $('aTitle').textContent = a.title;
   $('aPrice').textContent = money(a.priceCents);
   $('aBids').textContent = a.bidCount;
@@ -654,31 +549,43 @@ function renderAuction(a) {
 }
 
 function renderBidders(a) {
-  var container = $('bidderList');
-  if (!a.bidCounts || Object.keys(a.bidCounts).length === 0) {
+  const container = $('bidderList');
+  if (!container) return;
+  if (!a || !a.bidCounts || Object.keys(a.bidCounts).length === 0) {
     container.innerHTML = '<p class="hint">Aún no hay pujas</p>';
     return;
   }
-  var arr = [];
-  for (var name in a.bidCounts) {
-    if (!a.bidCounts.hasOwnProperty(name)) continue;
+
+  const leader = computeLeader(a);
+  const leaderKey = leader ? leader.phoneKey : null;
+
+  const arr = [];
+  for (const key in a.bidCounts) {
+    if (!Object.prototype.hasOwnProperty.call(a.bidCounts, key)) continue;
+    const u = state.users[key];
     arr.push({
-      name: name,
-      count: a.bidCounts[name],
-      time: (a.lastBidTime && a.lastBidTime[name]) || 0
+      key: key,
+      name: u ? u.name : key,
+      count: a.bidCounts[key],
+      time: (a.lastBidTime && a.lastBidTime[key]) || 0
     });
   }
-  arr.sort(function(x, y) {
+
+  arr.sort((x, y) => {
+    const xLead = x.key === leaderKey;
+    const yLead = y.key === leaderKey;
+    if (xLead !== yLead) return yLead ? 1 : -1;
     if (y.count !== x.count) return y.count - x.count;
     return y.time - x.time;
   });
-  var html = '';
-  for (var i = 0; i < arr.length; i++) {
-    var isLeader = i === 0;
+
+  let html = '';
+  for (let i = 0; i < arr.length; i++) {
+    const isLeader = arr[i].key === leaderKey;
     html += '<div class="history-item' + (isLeader ? ' leader-row' : '') + '">'
           + '<b>' + (isLeader ? '🏆 ' : '🎯 ') + escapeHtml(arr[i].name) + '</b>'
-          + (isLeader ? ' <span style="color:#ffc44d; font-size:0.75rem;">— ganando</span>' : '')
-          + ' <span style="float:right; color:#ffc44d;">'
+          + (isLeader ? ' <span style="color:#ffc44d;font-size:0.75rem;">— ganando</span>' : '')
+          + ' <span style="float:right;color:#ffc44d;">'
           + arr[i].count + ' puja' + (arr[i].count !== 1 ? 's' : '')
           + '</span></div>';
   }
@@ -686,16 +593,20 @@ function renderBidders(a) {
 }
 
 function renderHistory() {
-  var container = $('historyList');
+  const container = $('historyList');
+  if (!container) return;
   if (state.history.length === 0) {
     container.innerHTML = '<p class="hint">Sin pujas todavía</p>';
     return;
   }
-  var html = '';
-  for (var i = 0; i < Math.min(state.history.length, 20); i++) {
-    var h = state.history[i];
-    var sec = Math.round((Date.now() - h.t) / 1000);
-    var when = sec < 60 ? ('hace ' + sec + 's') : ('hace ' + Math.round(sec/60) + 'm');
+  let html = '';
+  for (let i = 0; i < Math.min(state.history.length, 20); i++) {
+    const h = state.history[i];
+    const sec = Math.max(0, Math.round((now() - h.t) / 1000));
+    let when;
+    if (sec < 60) when = 'hace ' + sec + 's';
+    else if (sec < 3600) when = 'hace ' + Math.round(sec / 60) + 'm';
+    else when = 'hace ' + Math.round(sec / 3600) + 'h';
     html += '<div class="history-item"><b>' + escapeHtml(h.name) + '</b>'
           + ' · ' + money(h.price)
           + ' <span style="color:#8b96ab;float:right;">' + when + '</span></div>';
@@ -703,208 +614,169 @@ function renderHistory() {
   container.innerHTML = html;
 }
 
+/* =========================================================================
+   TIMER
+   ========================================================================= */
 function startTimer() {
   stopTimer();
-  timerInterval = setInterval(function() {
-    var a = state.auction;
+  timerInterval = setInterval(() => {
+    const a = state.auction;
     if (!a || a.status !== 'active') { stopTimer(); return; }
-    var rem = Math.max(0, a.endTime - Date.now());
+    const rem = Math.max(0, a.endTime - now());
     $('timer').textContent = fmtTime(rem);
     if (rem < 3600000) $('timer').classList.add('urgent');
     else $('timer').classList.remove('urgent');
     if (rem <= 0) endAuction();
   }, 100);
+
+  historyInterval = setInterval(() => {
+    if (state.auction && state.auction.status === 'active') renderHistory();
+  }, 1000);
 }
 
 function stopTimer() {
   if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+  if (historyInterval) { clearInterval(historyInterval); historyInterval = null; }
 }
 
+/* =========================================================================
+   ACCIONES
+   ========================================================================= */
 function startAuction() {
-  var name = $('newName').value.trim();
+  const name = $('newName').value.trim();
+  const phone = $('newPhone').value.trim();
+  const phoneKey = normalizePhone(phone);
+
   if (!name) { alert('Escribe tu nombre para participar'); return; }
-  var phone = $('newPhone').value.trim();
-  if (!phone) { alert('Escribe tu número para participar'); return; }
+  if (phoneKey.length < 8) { alert('Ingresa un número válido (mínimo 8 dígitos)'); return; }
 
-  var user = getOrCreateUser(name, phone);
-  user.lastSeen = Date.now();
+  updateLastSeen(name, phone);
 
-  state.auction = {
-    title: PRIZE_TITLE,
-    priceCents: INITIAL_PRICE_CENTS,
-    bidCount: 0,
-    bidCounts: {},
-    lastBidTime: {},
-    status: 'active',
-    endTime: Date.now() + INITIAL_TIME,
-    createdAt: Date.now()
-  };
-  state.history = [];
-  saveState();
-  $('newName').value = '';
-  $('newPhone').value = '';
-  $('bidName').value = user.name;
-  $('bidPhone').value = phone;
-  renderMain();
+  runTransaction(stateRef, (s) => {
+    if (!s) s = { users: {}, auction: null };
+    if (s.auction && s.auction.status === 'active') return;
+    if (!s.users) s.users = {};
+    if (!s.users[phoneKey]) {
+      s.users[phoneKey] = { name: name, balanceCents: 0, lastSeen: now() };
+    }
+    s.auction = {
+      title: PRIZE_TITLE,
+      priceCents: BID_COST,
+      bidCount: 0,
+      bidCounts: {},
+      lastBidTime: {},
+      lastBidder: null,
+      status: 'active',
+      endTime: now() + INITIAL_TIME,
+      createdAt: now()
+    };
+    return s;
+  }).then((result) => {
+    if (!result.committed) {
+      alert('Ya hay una subasta activa. Recarga la página.');
+      return;
+    }
+    remove(historyRef).catch(() => {});
+    $('bidName').value = name;
+    $('bidPhone').value = phone;
+    $('newName').value = '';
+    $('newPhone').value = '';
+  }).catch((err) => alert('Error: ' + err.message));
 }
 
 function doBid() {
-  var name = $('bidName').value.trim();
-  var phone = $('bidPhone').value.trim();
+  const name = $('bidName').value.trim();
+  const phone = $('bidPhone').value.trim();
+  const phoneKey = normalizePhone(phone);
+
   if (!name) { alert('Ingresa tu nombre para pujar'); return; }
-  if (!phone) { alert('Ingresa tu número de WhatsApp para pujar'); return; }
+  if (phoneKey.length < 8) { alert('Ingresa un número de WhatsApp válido'); return; }
 
-  var a = state.auction;
-  if (!a || a.status !== 'active') return;
-  if (Date.now() >= a.endTime) { endAuction(); return; }
+  updateLastSeen(name, phone);
 
-  var user = getOrCreateUser(name, phone);
-  if (user.balanceCents < BID_COST) {
-    alert('💸 Saldo insuficiente. Pide saldo por WhatsApp al administrador.');
-    return;
-  }
+  let capturedPrice = null;
 
-  user.balanceCents -= BID_COST;
-  user.lastSeen = Date.now();
-  a.priceCents += BID_INCREMENT;
-  a.bidCount++;
+  runTransaction(stateRef, (s) => {
+    if (!s || !s.auction || s.auction.status !== 'active') return;
+    if (now() >= s.auction.endTime) return;
+    if (!s.users || !s.users[phoneKey]) return;
+    const u = s.users[phoneKey];
+    if (u.balanceCents < BID_COST) return;
 
-  if (!a.bidCounts) a.bidCounts = {};
-  if (!a.lastBidTime) a.lastBidTime = {};
-  a.bidCounts[user.name] = (a.bidCounts[user.name] || 0) + 1;
-  a.lastBidTime[user.name] = Date.now();
+    u.balanceCents -= BID_COST;
+    u.lastSeen = now();
+    u.name = name;
 
-  a.endTime += EXTEND_TIME;
+    s.auction.priceCents += BID_INCREMENT;
+    s.auction.bidCount++;
+    s.auction.lastBidder = phoneKey;
+    if (!s.auction.bidCounts) s.auction.bidCounts = {};
+    s.auction.bidCounts[phoneKey] = (s.auction.bidCounts[phoneKey] || 0) + 1;
+    if (!s.auction.lastBidTime) s.auction.lastBidTime = {};
+    s.auction.lastBidTime[phoneKey] = now();
+    s.auction.endTime += EXTEND_TIME;
 
-  state.history.unshift({
-    name: user.name,
-    price: a.priceCents,
-    t: Date.now()
-  });
-  if (state.history.length > 50) state.history.length = 50;
-
-  saveState();
-  renderAuction(a);
-  updateBalanceDisplay();
-  renderAdminPanel();
-
-  var priceEl = $('aPrice');
-  priceEl.style.transition = 'transform 0.15s';
-  priceEl.style.transform = 'scale(1.3)';
-  setTimeout(function() { priceEl.style.transform = 'scale(1)'; }, 150);
+    capturedPrice = s.auction.priceCents;
+    return s;
+  }).then((result) => {
+    if (!result.committed) {
+      alert('💸 No se pudo pujar. Verifica tu saldo o que la subasta siga activa.');
+      return;
+    }
+    push(historyRef, { name: name, price: capturedPrice, t: now() }).catch(() => {});
+    const priceEl = $('aPrice');
+    priceEl.style.transition = 'transform 0.15s';
+    priceEl.style.transform = 'scale(1.3)';
+    setTimeout(() => { priceEl.style.transform = 'scale(1)'; }, 150);
+  }).catch((err) => alert('Error al pujar: ' + err.message));
 }
 
 function doAddBalance() {
   doRegisterFromInputs();
-  var url = 'https://wa.me/' + ADMIN_WHATSAPP + '?text=' + encodeURIComponent(WHATSAPP_MESSAGE);
+  const url = 'https://wa.me/' + ADMIN_WHATSAPP + '?text=' + encodeURIComponent(WHATSAPP_MESSAGE);
   window.open(url, '_blank');
 }
 
 function endAuction() {
-  var a = state.auction;
-  if (!a) return;
-
-  // FIX: preservar credenciales de admin cuando se cambia al formulario de crear
-  var bn = $('bidName').value.trim();
-  var bp = $('bidPhone').value.trim();
-  if (isAdmin(bn, bp)) {
-    $('newName').value = bn;
-    $('newPhone').value = bp;
-  }
-
-  a.status = 'ended';
-  a.endTime = Date.now();
-  saveState();
-  stopTimer();
-  renderMain();
+  runTransaction(stateRef, (s) => {
+    if (!s || !s.auction || s.auction.status !== 'active') return;
+    s.auction.status = 'ended';
+    s.auction.endTime = now();
+    return s;
+  }).catch(() => {});
 }
 
-/* =========================================================
-   SINCRONIZACIÓN ENTRE PESTAÑAS
-   ========================================================= */
-function refreshFromStorage() {
-  try {
-    var raw = localStorage.getItem(KEY);
-    if (!raw) return;
-    var fresh = JSON.parse(raw);
-    if (!fresh || !fresh.users || fresh.auction === undefined) return;
-    if (JSON.stringify(fresh) === JSON.stringify(state)) return;
-
-    var inputs = {};
-    ['bidName', 'bidPhone', 'newName', 'newPhone'].forEach(function(id) {
-      var el = document.getElementById(id);
-      if (el) inputs[id] = el.value;
-    });
-
-    state = fresh;
-    renderMain();
-
-    Object.keys(inputs).forEach(function(id) {
-      var el = document.getElementById(id);
-      if (el) el.value = inputs[id];
-    });
-
-    updateBalanceDisplay();
-    renderAdminPanel();
-  } catch(e) {}
-}
-
+/* =========================================================================
+   INIT
+   ========================================================================= */
 function init() {
-  // Restaurar sesión de admin si la había
-  restoreAdminSession();
-
   $('startBtn').onclick = startAuction;
   $('bidBtn').onclick = doBid;
   $('addBalanceBtn').onclick = doAddBalance;
 
-  // Handlers de input → registro con debounce
-  $('bidName').addEventListener('input', function() {
-    updateBalanceDisplay();
-    scheduleRegister();
-    renderAdminPanel();
-  });
-  $('bidPhone').addEventListener('input', function() {
-    scheduleRegister();
-    renderAdminPanel();
-  });
-  $('newName').addEventListener('input', function() {
-    scheduleRegister();
-    renderAdminPanel();
-  });
-  $('newPhone').addEventListener('input', function() {
-    scheduleRegister();
-    renderAdminPanel();
-  });
+  $('bidName').addEventListener('input', () => { updateBalanceDisplay(); scheduleRegister(); renderAdminPanel(); });
+  $('bidPhone').addEventListener('input', () => { scheduleRegister(); renderAdminPanel(); });
+  $('newName').addEventListener('input', () => { scheduleRegister(); renderAdminPanel(); });
+  $('newPhone').addEventListener('input', () => { scheduleRegister(); renderAdminPanel(); });
 
-  // Registro inmediato en blur
-  ['bidName', 'bidPhone', 'newName', 'newPhone'].forEach(function(id) {
-    var el = document.getElementById(id);
+  ['bidName', 'bidPhone', 'newName', 'newPhone'].forEach((id) => {
+    const el = document.getElementById(id);
     if (!el) return;
-    el.addEventListener('blur', function() {
+    el.addEventListener('blur', () => {
       clearTimeout(registerTimer);
       doRegisterFromInputs();
     });
   });
 
-  // Heartbeat: cada 60s mantiene al usuario actual como "conectado"
-  setInterval(function() {
-    var inputs = getActiveInputs();
-    if (!inputs.name) return;
-    var user = findUser(inputs.name);
-    if (!user) return;
-    user.lastSeen = Date.now();
-    saveState();
-  }, 60000);
+  setInterval(() => {
+    const inputs = getActiveInputs();
+    if (!inputs.name || !inputs.phone) return;
+    updateLastSeen(inputs.name, inputs.phone);
+  }, 30000);
 
-  // Re-render del panel cada 5s
-  setInterval(function() {
-    if ($('adminPanel').style.display === 'block') {
-      renderUsersList();
-    }
+  setInterval(() => {
+    if ($('adminPanel').style.display === 'block') renderUsersList();
   }, 5000);
-
-  // Sincronización entre pestañas
-  setInterval(refreshFromStorage, 2500);
 
   renderMain();
 }
