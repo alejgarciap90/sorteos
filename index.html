@@ -46,6 +46,7 @@
   .leader-card .info { font-size:0.8rem; color:#8b96ab; }
   .loading { text-align:center; padding:24px; color:#8b96ab; font-size:0.9rem; line-height:1.5; }
   .diag-box { background:#2a1215; border:1px solid #ff5c6c; color:#ffb3b8; padding:12px; border-radius:12px; font-size:0.8rem; margin-bottom:12px; word-break:break-word; }
+  .sync-warn { background:#2a2000; border:1px solid #ffc44d; color:#ffc44d; padding:8px; border-radius:8px; font-size:0.75rem; text-align:center; margin-bottom:12px; }
   .close-x { position:absolute; top:8px; right:10px; background:transparent; border:none; color:#8b96ab; font-size:1rem; cursor:pointer; padding:4px 8px; }
 </style>
 </head>
@@ -62,10 +63,11 @@
       <button class="btn btn-gray btn-small" id="logoutBtn" style="display:none;">🚪 Cerrar sesión</button>
     </div>
 
+    <div id="syncWarn" class="sync-warn" style="display:none;">⚠ Hora sin sincronizar. El temporizador puede verse diferente en otros teléfonos.</div>
+
     <div id="diagBox" class="diag-box" style="display:none"></div>
     <div id="loadingMsg" class="loading">🔄 Conectando al servidor multijugador...</div>
 
-    <!-- Pantalla de entrada: obligatoria pulsar Iniciar -->
     <div id="loginForm" style="display:none">
       <div class="card">
         <h3>🎉🎉🎉 100 USDT 🎉🎉🎉</h3>
@@ -78,7 +80,6 @@
 
     <div id="lastResult" style="display:none"></div>
 
-    <!-- Solo visible para administrador logueado cuando no hay subasta activa -->
     <div id="createForm" style="display:none">
       <div class="card">
         <h3>🎉🎉🎉 100 USDT 🎉🎉🎉</h3>
@@ -87,7 +88,6 @@
       </div>
     </div>
 
-    <!-- Visible para usuarios normales logueados esperando que el admin inicie -->
     <div id="waitingCard" style="display:none">
       <div class="card">
         <h3>⏳ Esperando sorteo</h3>
@@ -189,8 +189,15 @@
   var session = null;
   var dismissedResultKey = null;
 
+  // Hora sincronizada con el servidor
+  var serverOffset = 0;
+  var timeSynced = false;
+  var syncInProgress = false;
+  var lastSyncAttempt = 0;
+
   function $(id) { return document.getElementById(id); }
-  function now() { return Date.now(); }
+  function now() { return Date.now() + serverOffset; }
+  function auctionNow() { return now(); }
   function money(c) { return '$' + (c / 100).toFixed(2); }
   function normalizePhone(p) { return String(p || '').replace(/\D/g, ''); }
   function nameKey(n) { return String(n || '').trim().toLowerCase(); }
@@ -223,7 +230,103 @@
     if (box) box.style.display = 'none';
   }
 
-  function auctionNow() { return Date.now(); }
+  function updateSyncWarn() {
+    var w = $('syncWarn');
+    if (!w) return;
+    w.style.display = timeSynced ? 'none' : 'block';
+  }
+
+  /* ========================= SINCRONIZACIÓN DE HORA ========================= */
+  function fetchWithTimeout(url, opts, timeoutMs) {
+    if (typeof AbortController === 'undefined') return fetch(url, opts);
+    var controller = new AbortController();
+    var timeoutId = setTimeout(function() { controller.abort(); }, timeoutMs);
+    var merged = Object.assign({}, opts || {}, { signal: controller.signal });
+    return fetch(url, merged).then(function(r) {
+      clearTimeout(timeoutId);
+      return r;
+    }).catch(function(e) {
+      clearTimeout(timeoutId);
+      throw e;
+    });
+  }
+
+  function applyServerTime(serverMs, localMidMs) {
+    var offset = serverMs - localMidMs;
+    serverOffset = offset;
+    timeSynced = true;
+    updateSyncWarn();
+    return true;
+  }
+
+  function tryRenderDateHeader() {
+    return fetchWithTimeout(location.href, { method: 'HEAD', cache: 'no-store' }, 3500)
+      .then(function(resp) {
+        var dateHeader = resp.headers.get('date');
+        if (!dateHeader) return false;
+        var serverMs = Date.parse(dateHeader);
+        if (isNaN(serverMs)) return false;
+        applyServerTime(serverMs, Date.now());
+        return true;
+      })
+      .catch(function() { return false; });
+  }
+
+  function tryWorldTimeApi() {
+    return fetchWithTimeout('https://worldtimeapi.org/api/timezone/Etc/UTC', { cache: 'no-store' }, 4000)
+      .then(function(resp) {
+        if (!resp.ok) return false;
+        return resp.json();
+      })
+      .then(function(data) {
+        if (!data || !data.datetime) return false;
+        var serverMs = Date.parse(data.datetime);
+        if (isNaN(serverMs)) return false;
+        applyServerTime(serverMs, Date.now());
+        return true;
+      })
+      .catch(function() { return false; });
+  }
+
+  function tryTimeApiIo() {
+    return fetchWithTimeout('https://timeapi.io/api/Time/current/zone?timeZone=UTC', { cache: 'no-store' }, 4000)
+      .then(function(resp) {
+        if (!resp.ok) return false;
+        return resp.json();
+      })
+      .then(function(data) {
+        if (!data || !data.dateTime) return false;
+        var t = data.dateTime;
+        if (!/[Zz]|[+-]\d\d:\d\d$/.test(t)) t += 'Z';
+        var serverMs = Date.parse(t);
+        if (isNaN(serverMs)) return false;
+        applyServerTime(serverMs, Date.now());
+        return true;
+      })
+      .catch(function() { return false; });
+  }
+
+  function syncTime() {
+    if (syncInProgress) return Promise.resolve(timeSynced);
+    syncInProgress = true;
+    lastSyncAttempt = Date.now();
+    return tryRenderDateHeader()
+      .then(function(ok) { if (ok) return true; return tryWorldTimeApi(); })
+      .then(function(ok) { if (ok) return true; return tryTimeApiIo(); })
+      .then(function(ok) {
+        syncInProgress = false;
+        if (!ok) {
+          timeSynced = false;
+          updateSyncWarn();
+          return false;
+        }
+        return true;
+      })
+      .catch(function() {
+        syncInProgress = false;
+        return false;
+      });
+  }
 
   /* ========================= IDENTIDAD ÚNICA ========================= */
   function findUserByName(name) {
@@ -259,7 +362,7 @@
       if (nameKey(byPhone.name) !== nameKey(cleanName)) {
         return 'Este número ya está registrado con el usuario "' + byPhone.name + '".';
       }
-      return null; // mismo usuario volviendo a entrar
+      return null;
     }
 
     var byName = findUserByName(cleanName);
@@ -392,16 +495,9 @@
       var lu = store.users[rPhone];
       if (lu) {
         if (nameKey(lu.name) === nameKey(rName)) {
-          if ((ru.lastSeen || 0) > (lu.lastSeen || 0)) {
-            lu.lastSeen = ru.lastSeen;
-            changed = true;
-          }
-          if (!lu.createdAt && ru.createdAt) {
-            lu.createdAt = ru.createdAt;
-            changed = true;
-          }
+          if ((ru.lastSeen || 0) > (lu.lastSeen || 0)) { lu.lastSeen = ru.lastSeen; changed = true; }
+          if (!lu.createdAt && ru.createdAt) { lu.createdAt = ru.createdAt; changed = true; }
         } else {
-          // Conflicto de nombre para el mismo teléfono: conservar el más antiguo
           var lc = lu.createdAt || Infinity;
           var rc = ru.createdAt || Infinity;
           if (rc < lc) {
@@ -412,15 +508,13 @@
         return;
       }
 
-      // Teléfono nuevo: verificar que el nombre no esté usado por otro teléfono
       var byName = findUserByName(rName);
       if (byName && normalizePhone(byName.phone) !== rPhone) {
         var existingPhone = normalizePhone(byName.phone);
         var existingCreated = byName.createdAt || Infinity;
-        var incomingCreated = rCreated;
-        if (incomingCreated < existingCreated) {
+        if (rCreated < existingCreated) {
           delete store.users[existingPhone];
-          store.users[rPhone] = { phone: rPhone, name: rName, lastSeen: ru.lastSeen || 0, createdAt: incomingCreated };
+          store.users[rPhone] = { phone: rPhone, name: rName, lastSeen: ru.lastSeen || 0, createdAt: rCreated };
           changed = true;
         }
         return;
@@ -496,10 +590,7 @@
   function connectMqtt() {
     if (typeof mqtt === 'undefined') return;
 
-    if (mqttClient) {
-      try { mqttClient.end(true); } catch (e) {}
-      mqttClient = null;
-    }
+    if (mqttClient) { try { mqttClient.end(true); } catch (e) {} mqttClient = null; }
     clearTimeout(connectTimeout);
     clearTimeout(snapshotTimer);
 
@@ -597,15 +688,9 @@
     var rSeq = resetSeqNumber();
 
     if (evt.type === 'credit' && data.id) {
-      if (seq > rSeq && !store.credits[data.id]) {
-        store.credits[data.id] = data;
-        changed = true;
-      }
+      if (seq > rSeq && !store.credits[data.id]) { store.credits[data.id] = data; changed = true; }
     } else if (evt.type === 'bid' && data.id) {
-      if (seq > rSeq && !store.bids[data.id]) {
-        store.bids[data.id] = data;
-        changed = true;
-      }
+      if (seq > rSeq && !store.bids[data.id]) { store.bids[data.id] = data; changed = true; }
     } else if (evt.type === 'user' && data.phone) {
       var pk = normalizePhone(data.phone);
       if (pk) {
@@ -631,18 +716,12 @@
     } else if (evt.type === 'start' && data.id) {
       if (seq > rSeq) {
         var ls = store.meta.start;
-        if (!ls || seq > (ls.seq || 0)) {
-          store.meta.start = data;
-          changed = true;
-        }
+        if (!ls || seq > (ls.seq || 0)) { store.meta.start = data; changed = true; }
       }
     } else if (evt.type === 'end' && data.id) {
       if (seq > rSeq) {
         var le = store.meta.end;
-        if (!le || seq > (le.seq || 0)) {
-          store.meta.end = data;
-          changed = true;
-        }
+        if (!le || seq > (le.seq || 0)) { store.meta.end = data; changed = true; }
       }
     } else if (evt.type === 'reset' && data) {
       var lr = store.meta.reset;
@@ -677,12 +756,10 @@
 
     var existing = store.users[pk];
     if (existing && nameKey(existing.name) !== nameKey(cleanName)) {
-      // No permitir cambiar el nombre de un teléfono ya registrado
       return;
     }
     var byName = findUserByName(cleanName);
     if (byName && normalizePhone(byName.phone) !== pk) {
-      // El nombre ya pertenece a otro teléfono
       return;
     }
 
@@ -709,12 +786,7 @@
     Object.keys(store.users).forEach(function(pk) {
       var u = store.users[pk];
       if (!u) return;
-      users[pk] = {
-        name: u.name || pk,
-        phone: pk,
-        balanceCents: 0,
-        lastSeen: u.lastSeen || 0
-      };
+      users[pk] = { name: u.name || pk, phone: pk, balanceCents: 0, lastSeen: u.lastSeen || 0 };
     });
 
     Object.keys(store.credits).forEach(function(id) {
@@ -819,7 +891,7 @@
     renderMain();
   }
 
-  /* ========================= UTILIDADES USUARIO ========================= */
+  /* ========================= UTILIDADES ========================= */
   function findUserByPhone(phone) {
     var key = normalizePhone(phone);
     if (!key) return null;
@@ -844,9 +916,7 @@
       var count = a.bidCounts[key];
       var seq = (a.lastBidSeq && a.lastBidSeq[key]) || 0;
       if (count > bestCount || (count === bestCount && seq > bestSeq)) {
-        bestKey = key;
-        bestCount = count;
-        bestSeq = seq;
+        bestKey = key; bestCount = count; bestSeq = seq;
       }
     }
     if (!bestKey) return null;
@@ -864,37 +934,26 @@
       return;
     }
     logoutBtn.style.display = 'inline-block';
-    if (isAdminSession()) {
-      label.textContent = '👑 Admin: ' + session.name;
-    } else {
-      label.textContent = '👤 ' + session.name;
-    }
+    if (isAdminSession()) label.textContent = '👑 Admin: ' + session.name;
+    else label.textContent = '👤 ' + session.name;
   }
 
   function updateBalanceDisplay() {
     var info = $('balanceInfo');
     if (!info) return;
-    if (!session) {
-      info.textContent = 'Inicia sesión para ver tu saldo';
-      return;
-    }
+    if (!session) { info.textContent = 'Inicia sesión para ver tu saldo'; return; }
     var user = findUserByPhone(session.phone);
     if (!user) {
       for (var k in state.users) {
         if (!Object.prototype.hasOwnProperty.call(state.users, k)) continue;
-        if (state.users[k].name.toLowerCase() === session.name.toLowerCase()) {
-          user = state.users[k]; break;
-        }
+        if (state.users[k].name.toLowerCase() === session.name.toLowerCase()) { user = state.users[k]; break; }
       }
     }
-    if (user) {
-      info.textContent = '💰 ' + user.name + ' tiene: ' + money(user.balanceCents);
-    } else {
-      info.textContent = '👋 ' + session.name + ' (necesita recargar saldo)';
-    }
+    if (user) info.textContent = '💰 ' + user.name + ' tiene: ' + money(user.balanceCents);
+    else info.textContent = '👋 ' + session.name + ' (necesita recargar saldo)';
   }
 
-  /* ========================= ACCIONES DE SESIÓN ========================= */
+  /* ========================= ACCIONES SESIÓN ========================= */
   function doLogin() {
     var name = $('loginName').value.trim();
     var phone = $('loginPhone').value.trim();
@@ -1287,6 +1346,12 @@
     if (!isAdminSession()) { alert('Solo el administrador puede iniciar el sorteo'); return; }
     if (!brokerConnected) { alert('Sin conexión. Espera unos segundos.'); return; }
 
+    if (!timeSynced) {
+      if (!confirm('⚠ La hora aún no está sincronizada con el servidor. El temporizador podría verse distinto en otros teléfonos.\n\n¿Continuar de todas formas?')) {
+        return;
+      }
+    }
+
     if (state.auction && state.auction.status === 'active') {
       alert('Ya hay una subasta activa.');
       return;
@@ -1379,7 +1444,17 @@
   }
 
   /* ========================= INIT ========================= */
-  function init() {
+  async function init() {
+    $('loadingMsg').textContent = '🔄 Sincronizando hora del servidor...';
+    try {
+      await Promise.race([
+        syncTime(),
+        new Promise(function(resolve) { setTimeout(resolve, 4000); })
+      ]);
+    } catch (e) {
+      timeSynced = false;
+    }
+
     loadLocalStore();
     session = loadSession();
     recomputeAndRender();
@@ -1405,6 +1480,12 @@
         recomputeAndRender();
       }
     }, 2000);
+
+    // Re-sincronización periódica y al volver a la pestaña
+    setInterval(function() { syncTime(); }, 5 * 60 * 1000);
+    document.addEventListener('visibilitychange', function() {
+      if (!document.hidden && (Date.now() - lastSyncAttempt) > 60000) syncTime();
+    });
 
     loadScriptWithFallback([
       'https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js',
