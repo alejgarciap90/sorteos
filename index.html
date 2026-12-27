@@ -69,6 +69,7 @@
     <div id="loginForm" style="display:none">
       <div class="card">
         <h3>🎉🎉🎉 100 USDT 🎉🎉🎉</h3>
+        <p class="hint" style="margin-bottom:10px;">El nombre de usuario y el teléfono son únicos y no se pueden repetir.</p>
         <input id="loginName" placeholder="Tu nombre para participar" autocomplete="off">
         <input id="loginPhone" type="tel" inputmode="tel" placeholder="Tu número para participar" autocomplete="off">
         <button class="btn btn-green" id="loginBtn">🚀 Iniciar</button>
@@ -192,6 +193,7 @@
   function now() { return Date.now(); }
   function money(c) { return '$' + (c / 100).toFixed(2); }
   function normalizePhone(p) { return String(p || '').replace(/\D/g, ''); }
+  function nameKey(n) { return String(n || '').trim().toLowerCase(); }
 
   function escapeHtml(s) {
     return String(s || '').replace(/[&<>"']/g, function(c) {
@@ -222,6 +224,51 @@
   }
 
   function auctionNow() { return Date.now(); }
+
+  /* ========================= IDENTIDAD ÚNICA ========================= */
+  function findUserByName(name) {
+    var nk = nameKey(name);
+    if (!nk) return null;
+    for (var pk in store.users) {
+      if (!Object.prototype.hasOwnProperty.call(store.users, pk)) continue;
+      var u = store.users[pk];
+      if (u && nameKey(u.name) === nk) return u;
+    }
+    return null;
+  }
+
+  function validateIdentity(name, phone) {
+    var cleanName = String(name || '').trim();
+    var pk = normalizePhone(phone);
+
+    if (cleanName.length < 2) return 'El nombre debe tener al menos 2 caracteres.';
+    if (pk.length < 8) return 'Ingresa un número válido (mínimo 8 dígitos).';
+
+    var isAdminName = cleanName.toLowerCase() === ADMIN_NAME.toLowerCase();
+    var isAdminPhone = pk === ADMIN_PHONE;
+
+    if (isAdminName && !isAdminPhone) {
+      return 'Ese nombre de usuario está reservado solo para el administrador.';
+    }
+    if (isAdminPhone && !isAdminName) {
+      return 'Ese número está reservado solo para el administrador.';
+    }
+
+    var byPhone = store.users[pk];
+    if (byPhone) {
+      if (nameKey(byPhone.name) !== nameKey(cleanName)) {
+        return 'Este número ya está registrado con el usuario "' + byPhone.name + '".';
+      }
+      return null; // mismo usuario volviendo a entrar
+    }
+
+    var byName = findUserByName(cleanName);
+    if (byName && normalizePhone(byName.phone) !== pk) {
+      return 'El nombre de usuario "' + byName.name + '" ya está en uso. Elige otro.';
+    }
+
+    return null;
+  }
 
   /* ========================= SESIÓN ========================= */
   function loadSession() {
@@ -336,12 +383,51 @@
 
     Object.keys(remote.users).forEach(function(pk) {
       var ru = remote.users[pk];
-      if (!ru) return;
-      var lu = store.users[pk];
-      if (!lu || (ru.lastSeen || 0) > (lu.lastSeen || 0) || (ru.name && ru.name !== lu.name)) {
-        store.users[pk] = ru;
-        changed = true;
+      if (!ru || !ru.phone) return;
+      var rPhone = normalizePhone(ru.phone);
+      if (!rPhone) return;
+      var rName = String(ru.name || rPhone).trim();
+      var rCreated = ru.createdAt || now();
+
+      var lu = store.users[rPhone];
+      if (lu) {
+        if (nameKey(lu.name) === nameKey(rName)) {
+          if ((ru.lastSeen || 0) > (lu.lastSeen || 0)) {
+            lu.lastSeen = ru.lastSeen;
+            changed = true;
+          }
+          if (!lu.createdAt && ru.createdAt) {
+            lu.createdAt = ru.createdAt;
+            changed = true;
+          }
+        } else {
+          // Conflicto de nombre para el mismo teléfono: conservar el más antiguo
+          var lc = lu.createdAt || Infinity;
+          var rc = ru.createdAt || Infinity;
+          if (rc < lc) {
+            store.users[rPhone] = { phone: rPhone, name: rName, lastSeen: ru.lastSeen || 0, createdAt: rc };
+            changed = true;
+          }
+        }
+        return;
       }
+
+      // Teléfono nuevo: verificar que el nombre no esté usado por otro teléfono
+      var byName = findUserByName(rName);
+      if (byName && normalizePhone(byName.phone) !== rPhone) {
+        var existingPhone = normalizePhone(byName.phone);
+        var existingCreated = byName.createdAt || Infinity;
+        var incomingCreated = rCreated;
+        if (incomingCreated < existingCreated) {
+          delete store.users[existingPhone];
+          store.users[rPhone] = { phone: rPhone, name: rName, lastSeen: ru.lastSeen || 0, createdAt: incomingCreated };
+          changed = true;
+        }
+        return;
+      }
+
+      store.users[rPhone] = { phone: rPhone, name: rName, lastSeen: ru.lastSeen || 0, createdAt: rCreated };
+      changed = true;
     });
 
     Object.keys(remote.credits).forEach(function(id) {
@@ -523,12 +609,24 @@
     } else if (evt.type === 'user' && data.phone) {
       var pk = normalizePhone(data.phone);
       if (pk) {
-        store.users[pk] = {
-          phone: pk,
-          name: (data.name || pk).trim(),
-          lastSeen: now()
-        };
-        changed = true;
+        var rName = String(data.name || pk).trim();
+        var lu = store.users[pk];
+        if (lu && nameKey(lu.name) !== nameKey(rName)) {
+          // Conflicto: no cambiar el nombre de un usuario ya registrado
+        } else {
+          var byName = findUserByName(rName);
+          if (byName && normalizePhone(byName.phone) !== pk) {
+            // El nombre ya pertenece a otro teléfono: ignorar
+          } else {
+            store.users[pk] = {
+              phone: pk,
+              name: lu ? lu.name : rName,
+              lastSeen: now(),
+              createdAt: lu && lu.createdAt ? lu.createdAt : (data.createdAt || now())
+            };
+            changed = true;
+          }
+        }
       }
     } else if (evt.type === 'start' && data.id) {
       if (seq > rSeq) {
@@ -574,8 +672,27 @@
   function publishUser(name, phone) {
     var pk = normalizePhone(phone);
     if (!pk || pk.length < 8) return;
-    var isNew = !store.users[pk];
-    var userObj = { phone: pk, name: (name || pk).trim(), lastSeen: now() };
+    var cleanName = String(name || '').trim();
+    if (!cleanName) return;
+
+    var existing = store.users[pk];
+    if (existing && nameKey(existing.name) !== nameKey(cleanName)) {
+      // No permitir cambiar el nombre de un teléfono ya registrado
+      return;
+    }
+    var byName = findUserByName(cleanName);
+    if (byName && normalizePhone(byName.phone) !== pk) {
+      // El nombre ya pertenece a otro teléfono
+      return;
+    }
+
+    var isNew = !existing;
+    var userObj = {
+      phone: pk,
+      name: existing ? existing.name : cleanName,
+      lastSeen: now(),
+      createdAt: existing && existing.createdAt ? existing.createdAt : now()
+    };
     store.users[pk] = userObj;
     saveLocalStore();
     publishLive({ type: 'user', data: userObj });
@@ -783,13 +900,26 @@
     var phone = $('loginPhone').value.trim();
     var phoneKey = normalizePhone(phone);
 
-    if (!name) { alert('Escribe tu nombre para participar'); return; }
-    if (phoneKey.length < 8) { alert('Ingresa un número válido (mínimo 8 dígitos)'); return; }
+    var err = validateIdentity(name, phoneKey);
+    if (err) { alert(err); return; }
     if (!brokerConnected) { alert('Sin conexión. Espera unos segundos.'); return; }
 
-    session = { name: name, phone: phoneKey };
+    var existing = store.users[phoneKey];
+    var finalName = existing ? existing.name : name;
+
+    session = { name: finalName, phone: phoneKey };
     saveSession();
-    publishUser(session.name, session.phone);
+
+    var userObj = {
+      phone: phoneKey,
+      name: finalName,
+      lastSeen: now(),
+      createdAt: existing && existing.createdAt ? existing.createdAt : now()
+    };
+    store.users[phoneKey] = userObj;
+    saveLocalStore();
+    publishLive({ type: 'user', data: userObj });
+    publishSnapshotThrottled();
 
     $('loginName').value = '';
     $('loginPhone').value = '';
@@ -998,7 +1128,7 @@
       stopTimer();
 
       if (a && a.status === 'ended') {
-        var endKey = (a.createdAt || '') + '_' + (store.meta.end && store.meta.end.id || '');
+        var endKey = (a.createdAt || '') + '_' + ((store.meta.end && store.meta.end.id) || '');
         if (dismissedResultKey === endKey) {
           $('lastResult').style.display = 'none';
         } else {
