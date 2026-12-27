@@ -128,10 +128,9 @@
   var ADMIN_WHATSAPP      = ADMIN_PHONE;
   var WHATSAPP_MESSAGE    = 'hola quiero comprar saldo para participar en el sorteo';
 
-  var BASE = 'ganaya/v7/sorteomultigame_angelno_2026';
+  var BASE = 'ganaya/v8/sorteomultigame_angelno_2026';
   var LOCAL_KEY = 'ganaya_store_' + BASE;
 
-  // EMQX como principal para que todos estén en el mismo broker
   var BROKERS = [
     'wss://broker.emqx.io:8084/mqtt',
     'wss://mqtt.eclipseprojects.io/mqtt',
@@ -144,12 +143,22 @@
   var connectTimeout = null;
   var snapshotTimer = null;
 
-  var store = { users: {}, credits: {}, bids: {}, meta: { start: null, end: null, reset: null } };
+  var store = {
+    users: {},
+    credits: {},
+    bids: {},
+    meta: { start: null, end: null, reset: null, lastSeq: 0 }
+  };
+
   var state = { users: {}, auction: null, history: [] };
   var timerInterval = null;
   var historyInterval = null;
   var registerTimer = null;
   var bidLock = false;
+
+  // Reloj sincronizado de la subasta
+  var clockStartId = null;
+  var clockOffset = 0;
 
   function $(id) { return document.getElementById(id); }
   function now() { return Date.now(); }
@@ -184,40 +193,105 @@
     if (box) box.style.display = 'none';
   }
 
+  function syncClock(start) {
+    if (!start || !start.id) return;
+    if (start.id !== clockStartId) {
+      clockStartId = start.id;
+      clockOffset = Date.now() - (start.startedAt || Date.now());
+    }
+  }
+
+  function auctionNow() {
+    return Date.now() - clockOffset;
+  }
+
   /* ========================= PERSISTENCIA LOCAL ========================= */
+  function ensureShape() {
+    if (!store || typeof store !== 'object') {
+      store = { users:{}, credits:{}, bids:{}, meta:{ start:null,end:null,reset:null,lastSeq:0 } };
+    }
+    if (!store.users) store.users = {};
+    if (!store.credits) store.credits = {};
+    if (!store.bids) store.bids = {};
+    if (!store.meta) store.meta = {};
+    if (store.meta.start === undefined) store.meta.start = null;
+    if (store.meta.end === undefined) store.meta.end = null;
+    if (store.meta.reset === undefined) store.meta.reset = null;
+    if (typeof store.meta.lastSeq !== 'number') store.meta.lastSeq = 0;
+  }
+
   function loadLocalStore() {
     try {
       var raw = localStorage.getItem(LOCAL_KEY);
-      if (!raw) return;
+      if (!raw) { ensureShape(); return; }
       var parsed = JSON.parse(raw);
       if (parsed && parsed.users && parsed.credits && parsed.bids && parsed.meta) {
         store = parsed;
       }
     } catch (e) {}
+    ensureShape();
   }
 
   function saveLocalStore() {
     try {
+      ensureShape();
       localStorage.setItem(LOCAL_KEY, JSON.stringify(store));
     } catch (e) {}
+  }
+
+  function bumpSeq(seq) {
+    if (!seq) return;
+    if (seq > (store.meta.lastSeq || 0)) {
+      store.meta.lastSeq = seq;
+    }
+  }
+
+  function nextSeq() {
+    ensureShape();
+    var s = (store.meta.lastSeq || 0) + 1;
+    store.meta.lastSeq = s;
+    return s;
+  }
+
+  function resetSeqNumber() {
+    var r = store.meta && store.meta.reset ? (store.meta.reset.seq || 0) : 0;
+    return r;
   }
 
   /* ========================= MERGE DE ESTADO ========================= */
   function mergeStore(remote) {
     if (!remote || !remote.users || !remote.credits || !remote.bids || !remote.meta) return false;
+    ensureShape();
     var changed = false;
 
-    // Si hay un reset más nuevo, limpiar datos viejos
-    var rReset = remote.meta.reset ? (remote.meta.reset.resetAt || 0) : 0;
-    var lReset = store.meta && store.meta.reset ? (store.meta.reset.resetAt || 0) : 0;
-    if (rReset > lReset) {
-      store.credits = {};
-      store.bids = {};
-      store.meta.start = null;
-      store.meta.end = null;
-      store.meta.reset = remote.meta.reset;
+    if ((remote.meta.lastSeq || 0) > (store.meta.lastSeq || 0)) {
+      store.meta.lastSeq = remote.meta.lastSeq;
       changed = true;
     }
+
+    Object.keys(remote.credits).forEach(function(id) { bumpSeq(remote.credits[id] && remote.credits[id].seq); });
+    Object.keys(remote.bids).forEach(function(id) { bumpSeq(remote.bids[id] && remote.bids[id].seq); });
+    ['start','end','reset'].forEach(function(k) {
+      if (remote.meta[k]) bumpSeq(remote.meta[k].seq);
+    });
+
+    // Reset más nuevo
+    if (remote.meta.reset) {
+      var rr = remote.meta.reset;
+      var lr = store.meta.reset;
+      if (!lr || (rr.seq || 0) > (lr.seq || 0)) {
+        store.users = {};
+        store.credits = {};
+        store.bids = {};
+        store.meta.start = null;
+        store.meta.end = null;
+        store.meta.reset = rr;
+        if ((rr.seq || 0) > (store.meta.lastSeq || 0)) store.meta.lastSeq = rr.seq;
+        changed = true;
+      }
+    }
+
+    var rSeq = resetSeqNumber();
 
     Object.keys(remote.users).forEach(function(pk) {
       var ru = remote.users[pk];
@@ -232,7 +306,7 @@
     Object.keys(remote.credits).forEach(function(id) {
       var c = remote.credits[id];
       if (!c) return;
-      if (c.t < (store.meta.reset ? store.meta.reset.resetAt : 0)) return;
+      if ((c.seq || 0) <= rSeq) return;
       if (!store.credits[id]) {
         store.credits[id] = c;
         changed = true;
@@ -242,20 +316,19 @@
     Object.keys(remote.bids).forEach(function(id) {
       var b = remote.bids[id];
       if (!b) return;
-      if (b.t < (store.meta.reset ? store.meta.reset.resetAt : 0)) return;
+      if ((b.seq || 0) <= rSeq) return;
       if (!store.bids[id]) {
         store.bids[id] = b;
         changed = true;
       }
     });
 
-    ['start', 'end', 'reset'].forEach(function(k) {
+    ['start','end'].forEach(function(k) {
       var rm = remote.meta[k];
       if (!rm) return;
+      if ((rm.seq || 0) <= rSeq) return;
       var lm = store.meta[k];
-      var rTime = rm.startedAt || rm.endedAt || rm.resetAt || 0;
-      var lTime = lm ? (lm.startedAt || lm.endedAt || lm.resetAt || 0) : -1;
-      if (!lm || rTime > lTime) {
+      if (!lm || (rm.seq || 0) > (lm.seq || 0)) {
         store.meta[k] = rm;
         changed = true;
       }
@@ -272,6 +345,7 @@
   }
 
   function publishSnapshotNow() {
+    ensureShape();
     saveLocalStore();
     if (!mqttClient || !brokerConnected) return;
     mqttClient.publish(BASE + '/state', JSON.stringify(store), { qos: 1, retain: true });
@@ -337,7 +411,6 @@
       return;
     }
 
-    // Si no conecta en 6s, probar siguiente broker
     connectTimeout = setTimeout(function() {
       if (!brokerConnected) {
         try { mqttClient.end(true); } catch (e) {}
@@ -382,7 +455,6 @@
       $('loadingMsg').style.display = 'block';
       $('loadingMsg').style.color = '#8b96ab';
       $('loadingMsg').textContent = '🔄 Reconectando...';
-      // Reintentar mismo broker tras breve pausa
       setTimeout(function() {
         if (!brokerConnected) connectMqtt();
       }, 2500);
@@ -398,45 +470,69 @@
     });
   }
 
+  /* ========================= EVENTOS EN VIVO ========================= */
   function handleLiveEvent(evt) {
     if (!evt || !evt.type) return;
+    ensureShape();
     var changed = false;
+    var data = evt.data || {};
+    var seq = data.seq || 0;
+    if (seq > (store.meta.lastSeq || 0)) {
+      store.meta.lastSeq = seq;
+      changed = true;
+    }
 
-    if (evt.type === 'credit' && evt.data && evt.data.id) {
-      if (!store.credits[evt.data.id]) {
-        store.credits[evt.data.id] = evt.data;
+    var rSeq = resetSeqNumber();
+
+    if (evt.type === 'credit' && data.id) {
+      if (seq > rSeq && !store.credits[data.id]) {
+        store.credits[data.id] = data;
         changed = true;
       }
-    } else if (evt.type === 'bid' && evt.data && evt.data.id) {
-      if (!store.bids[evt.data.id]) {
-        store.bids[evt.data.id] = evt.data;
+    } else if (evt.type === 'bid' && data.id) {
+      if (seq > rSeq && !store.bids[data.id]) {
+        store.bids[data.id] = data;
         changed = true;
       }
-    } else if (evt.type === 'user' && evt.data && evt.data.phone) {
-      var pk = normalizePhone(evt.data.phone);
-      var lu = store.users[pk];
-      if (!lu || (evt.data.lastSeen || 0) > (lu.lastSeen || 0) || evt.data.name !== lu.name) {
-        store.users[pk] = evt.data;
+    } else if (evt.type === 'user' && data.phone) {
+      var pk = normalizePhone(data.phone);
+      if (pk) {
+        // Usar hora local de recepción para el estado conectado
+        store.users[pk] = {
+          phone: pk,
+          name: (data.name || pk).trim(),
+          lastSeen: now()
+        };
         changed = true;
       }
-    } else if (evt.type === 'start' && evt.data) {
-      var ls = store.meta.start;
-      if (!ls || (evt.data.startedAt || 0) > (ls.startedAt || 0)) {
-        store.meta.start = evt.data;
-        changed = true;
+    } else if (evt.type === 'start' && data.id) {
+      if (seq > rSeq) {
+        var ls = store.meta.start;
+        if (!ls || seq > (ls.seq || 0)) {
+          store.meta.start = data;
+          changed = true;
+        }
       }
-    } else if (evt.type === 'end' && evt.data) {
-      var le = store.meta.end;
-      if (!le || (evt.data.endedAt || 0) > (le.endedAt || 0)) {
-        store.meta.end = evt.data;
-        changed = true;
+    } else if (evt.type === 'end' && data.id) {
+      if (seq > rSeq) {
+        var le = store.meta.end;
+        if (!le || seq > (le.seq || 0)) {
+          store.meta.end = data;
+          changed = true;
+        }
       }
-    } else if (evt.type === 'reset' && evt.data) {
-      if (!store.meta.reset || (evt.data.resetAt || 0) > (store.meta.reset.resetAt || 0)) {
+    } else if (evt.type === 'reset' && data) {
+      var lr = store.meta.reset;
+      if (!lr || (data.seq || 0) > (lr.seq || 0)) {
         store.users = {};
         store.credits = {};
         store.bids = {};
-        store.meta = { start: null, end: null, reset: evt.data };
+        store.meta = {
+          start: null,
+          end: null,
+          reset: data,
+          lastSeq: Math.max(store.meta.lastSeq || 0, data.seq || 0)
+        };
         changed = true;
       }
     }
@@ -444,14 +540,17 @@
     if (changed) {
       saveLocalStore();
       recomputeAndRender();
+      if (evt.type === 'bid' || evt.type === 'credit' || evt.type === 'start' || evt.type === 'end' || evt.type === 'reset') {
+        publishSnapshotThrottled();
+      }
     }
   }
 
   function publishUser(name, phone) {
     var pk = normalizePhone(phone);
     if (!pk || pk.length < 8) return;
-    var userObj = { phone: pk, name: (name || pk).trim(), lastSeen: now() };
     var isNew = !store.users[pk];
+    var userObj = { phone: pk, name: (name || pk).trim(), lastSeen: now() };
     store.users[pk] = userObj;
     saveLocalStore();
     publishLive({ type: 'user', data: userObj });
@@ -460,7 +559,9 @@
 
   /* ========================= CÁLCULO DE ESTADO ========================= */
   function recomputeAndRender() {
-    var resetAt = store.meta && store.meta.reset ? (store.meta.reset.resetAt || 0) : 0;
+    ensureShape();
+    var reset = store.meta.reset;
+    var rSeq = reset ? (reset.seq || 0) : 0;
 
     var users = {};
     Object.keys(store.users).forEach(function(pk) {
@@ -474,21 +575,21 @@
       };
     });
 
-    // Créditos (saldos)
+    // Créditos (saldos) después del reset
     Object.keys(store.credits).forEach(function(id) {
       var c = store.credits[id];
-      if (!c || (c.t || 0) < resetAt) return;
+      if (!c || (c.seq || 0) <= rSeq) return;
       var pk = normalizePhone(c.phone);
       if (!pk) return;
       if (!users[pk]) users[pk] = { name: c.name || pk, phone: pk, balanceCents: 0, lastSeen: 0 };
       users[pk].balanceCents += (c.amountCents || 0);
     });
 
-    // Pujas
+    // Todas las pujas después del reset
     var allBids = [];
     Object.keys(store.bids).forEach(function(id) {
       var b = store.bids[id];
-      if (!b || (b.t || 0) < resetAt) return;
+      if (!b || (b.seq || 0) <= rSeq) return;
       var pk = normalizePhone(b.phone);
       if (!pk) return;
       b.phone = pk;
@@ -501,14 +602,20 @@
       users[ADMIN_PHONE] = { name: ADMIN_NAME, phone: ADMIN_PHONE, balanceCents: 0, lastSeen: 0 };
     }
 
-    var start = (store.meta && store.meta.start && (store.meta.start.startedAt || 0) >= resetAt) ? store.meta.start : null;
+    var start = (store.meta.start && (store.meta.start.seq || 0) > rSeq) ? store.meta.start : null;
     var auction = null;
 
     if (start) {
-      var startAt = start.startedAt || 0;
-      var auctionBids = allBids.filter(function(b) { return (b.t || 0) >= startAt; });
+      syncClock(start);
+      var startSeq = start.seq || 0;
+      var endMeta = (store.meta.end && (store.meta.end.seq || 0) > startSeq) ? store.meta.end : null;
+      var endSeq = endMeta ? (endMeta.seq || Infinity) : Infinity;
 
-      // Ordenar por seq lógico, no por reloj del teléfono
+      var auctionBids = allBids.filter(function(b) {
+        var s = b.seq || 0;
+        return s > startSeq && s < endSeq;
+      });
+
       auctionBids.sort(function(a, b) {
         var sa = a.seq || 0;
         var sb = b.seq || 0;
@@ -516,9 +623,8 @@
         return String(a.id).localeCompare(String(b.id));
       });
 
-      var endTime = startAt + INITIAL_TIME + (auctionBids.length * EXTEND_TIME);
-      var manualEnd = (store.meta.end && (store.meta.end.endedAt || 0) >= startAt) ? store.meta.end.endedAt : 0;
-      var isEnded = manualEnd > 0 || now() >= endTime;
+      var endTime = (start.startedAt || now()) + INITIAL_TIME + (auctionBids.length * EXTEND_TIME);
+      var isEnded = !!endMeta || auctionNow() >= endTime;
 
       var bidCounts = {};
       var lastBidTime = {};
@@ -539,7 +645,7 @@
         lastBidder: lastBidder,
         status: isEnded ? 'ended' : 'active',
         endTime: endTime,
-        createdAt: startAt,
+        createdAt: start.startedAt || now(),
         bids: auctionBids
       };
     }
@@ -562,7 +668,7 @@
     renderMain();
   }
 
-  /* ========================= UTILIDADES DE USUARIO ========================= */
+  /* ========================= UTILIDADES ========================= */
   function findUserByPhone(phone) {
     var key = normalizePhone(phone);
     if (!key) return null;
@@ -598,7 +704,7 @@
     var user = phone ? findUserByPhone(phone) : null;
     if (!user && name) {
       for (var k in state.users) {
-        if (!state.users.hasOwnProperty(k)) continue;
+        if (!Object.prototype.hasOwnProperty.call(state.users, k)) continue;
         if (state.users[k].name.toLowerCase() === name.toLowerCase()) {
           user = state.users[k]; break;
         }
@@ -753,6 +859,7 @@
           name: u.name,
           amountCents: Math.round(num * 100),
           t: now(),
+          seq: nextSeq(),
           by: ADMIN_NAME
         };
 
@@ -779,12 +886,13 @@
   }
 
   function resetAllData() {
-    var resetMeta = { resetAt: now() };
+    var seq = (store.meta.lastSeq || 0) + 1;
+    var resetMeta = { id: 'rs_' + now(), resetAt: now(), seq: seq };
     store = {
       users: {},
       credits: {},
       bids: {},
-      meta: { start: null, end: null, reset: resetMeta }
+      meta: { start: null, end: null, reset: resetMeta, lastSeq: seq }
     };
     saveLocalStore();
     recomputeAndRender();
@@ -863,7 +971,7 @@
 
     var arr = [];
     for (var key in a.bidCounts) {
-      if (!a.bidCounts.hasOwnProperty(key)) continue;
+      if (!Object.prototype.hasOwnProperty.call(a.bidCounts, key)) continue;
       var u = state.users[key];
       arr.push({
         key: key,
@@ -904,7 +1012,7 @@
     var html = '';
     for (var i = 0; i < Math.min(state.history.length, 20); i++) {
       var h = state.history[i];
-      var sec = Math.max(0, Math.round((now() - h.t) / 1000));
+      var sec = Math.max(0, Math.round((auctionNow() - h.t) / 1000));
       var when;
       if (sec < 60) when = 'hace ' + sec + 's';
       else if (sec < 3600) when = 'hace ' + Math.round(sec / 60) + 'm';
@@ -922,7 +1030,7 @@
     timerInterval = setInterval(function() {
       var a = state.auction;
       if (!a || a.status !== 'active') { stopTimer(); return; }
-      var rem = Math.max(0, a.endTime - now());
+      var rem = Math.max(0, a.endTime - auctionNow());
       $('timer').textContent = fmtTime(rem);
       if (rem < 3600000) $('timer').classList.add('urgent');
       else $('timer').classList.remove('urgent');
@@ -960,13 +1068,15 @@
     publishUser(name, phone);
 
     var startMeta = {
-      id: 'st_' + now(),
+      id: 'st_' + now() + '_' + Math.random().toString(36).slice(2, 6),
       startedAt: now(),
       title: PRIZE_TITLE,
-      createdBy: phoneKey
+      createdBy: phoneKey,
+      seq: nextSeq()
     };
 
     store.meta.start = startMeta;
+    store.meta.end = null;
     saveLocalStore();
     recomputeAndRender();
     publishLive({ type: 'start', data: startMeta });
@@ -991,7 +1101,7 @@
 
     var a = state.auction;
     if (!a || a.status !== 'active') { alert('La subasta no está activa'); return; }
-    if (now() >= a.endTime) { alert('El tiempo terminó'); recomputeAndRender(); return; }
+    if (auctionNow() >= a.endTime) { alert('El tiempo terminó'); recomputeAndRender(); return; }
 
     var user = findUserByPhone(phoneKey);
     var bal = user ? user.balanceCents : 0;
@@ -1007,25 +1117,17 @@
       $('bidBtn').disabled = false;
     }, 600);
 
-    // Calcular siguiente seq lógico
-    var maxSeq = 0;
-    Object.keys(store.bids).forEach(function(id) {
-      var s = store.bids[id].seq || 0;
-      if (s > maxSeq) maxSeq = s;
-    });
+    publishUser(name, phone);
 
     var bidId = 'b_' + now() + '_' + Math.random().toString(36).slice(2, 7);
     var bid = {
       id: bidId,
       phone: phoneKey,
       name: name,
-      seq: maxSeq + 1,
-      t: now()
+      seq: nextSeq(),
+      t: auctionNow()
     };
 
-    publishUser(name, phone);
-
-    // Actualización optimista local
     store.bids[bidId] = bid;
     saveLocalStore();
     recomputeAndRender();
@@ -1046,7 +1148,12 @@
   }
 
   function endAuction() {
-    var endMeta = { id: 'en_' + now(), endedAt: now() };
+    if (!state.auction || state.auction.status !== 'active') return;
+    var endMeta = {
+      id: 'en_' + now() + '_' + Math.random().toString(36).slice(2, 6),
+      endedAt: now(),
+      seq: nextSeq()
+    };
     store.meta.end = endMeta;
     saveLocalStore();
     recomputeAndRender();
@@ -1077,21 +1184,18 @@
       });
     });
 
-    // Latido de presencia cada 25s
     setInterval(function() {
       var inputs = getActiveInputs();
       if (!inputs.name || !inputs.phone) return;
       publishUser(inputs.name, inputs.phone);
     }, 25000);
 
-    // Refresco de tiempos "hace Xs" en panel admin
     setInterval(function() {
       if ($('adminPanel').style.display === 'block') renderUsersList();
     }, 5000);
 
-    // Comprobar fin de subasta
     setInterval(function() {
-      if (state.auction && state.auction.status === 'active' && now() >= state.auction.endTime) {
+      if (state.auction && state.auction.status === 'active' && auctionNow() >= state.auction.endTime) {
         recomputeAndRender();
       }
     }, 2000);
