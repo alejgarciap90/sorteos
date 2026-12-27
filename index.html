@@ -49,7 +49,7 @@
 <div class="app">
   <div class="header">
     <h1>⚡ Gana Ya! ⚡</h1>
-    <p>PREMIO DEL SORTEO</p>
+    <p>🎁 PREMIO DEL SORTEO</p>
   </div>
   <div class="box">
 
@@ -59,7 +59,7 @@
 
     <div id="createForm" style="display:none">
       <div class="card">
-        <h3>🎁 Obten 100 USDT</h3>
+        <h3>🎉🎉🎉 100 USDT 🎉🎉🎉</h3>
         <input id="newName" placeholder="Tu nombre para participar" autocomplete="off">
         <input id="newPhone" type="tel" inputmode="tel" placeholder="Tu número para participar" autocomplete="off">
         <button class="btn btn-green" id="startBtn">🚀 Iniciar</button>
@@ -120,9 +120,9 @@
   var BID_COST            = 100;
   var BID_INCREMENT       = 1;
   var INITIAL_TIME        = 24 * 60 * 60 * 1000;
-  var EXTEND_TIME         = 10 * 60 * 1000;
+  var EXTEND_TIME         = 5 * 60 * 1000;
   var CONNECTED_THRESHOLD = 5 * 60 * 1000;
-  var PRIZE_TITLE         = '100 USDT';
+  var PRIZE_TITLE         = '🎉🎉🎉 100 USDT 🎉🎉🎉';
   var ADMIN_NAME          = 'angelno';
   var ADMIN_PHONE         = '5353269090';
   var ADMIN_WHATSAPP      = ADMIN_PHONE;
@@ -156,7 +156,6 @@
   var registerTimer = null;
   var bidLock = false;
 
-  // Reloj sincronizado de la subasta
   var clockStartId = null;
   var clockOffset = 0;
 
@@ -205,7 +204,6 @@
     return Date.now() - clockOffset;
   }
 
-  /* ========================= PERSISTENCIA LOCAL ========================= */
   function ensureShape() {
     if (!store || typeof store !== 'object') {
       store = { users:{}, credits:{}, bids:{}, meta:{ start:null,end:null,reset:null,lastSeq:0 } };
@@ -258,7 +256,6 @@
     return r;
   }
 
-  /* ========================= MERGE DE ESTADO ========================= */
   function mergeStore(remote) {
     if (!remote || !remote.users || !remote.credits || !remote.bids || !remote.meta) return false;
     ensureShape();
@@ -275,7 +272,6 @@
       if (remote.meta[k]) bumpSeq(remote.meta[k].seq);
     });
 
-    // Reset más nuevo
     if (remote.meta.reset) {
       var rr = remote.meta.reset;
       var lr = store.meta.reset;
@@ -338,7 +334,6 @@
     return changed;
   }
 
-  /* ========================= PUBLICACIÓN MQTT ========================= */
   function publishLive(evt) {
     if (!mqttClient || !brokerConnected) return;
     mqttClient.publish(BASE + '/live', JSON.stringify(evt), { qos: 1, retain: false });
@@ -360,7 +355,6 @@
     }, 400);
   }
 
-  /* ========================= CONEXIÓN MQTT ========================= */
   function loadScriptWithFallback(urls, onDone) {
     var i = 0;
     function tryNext() {
@@ -470,7 +464,6 @@
     });
   }
 
-  /* ========================= EVENTOS EN VIVO ========================= */
   function handleLiveEvent(evt) {
     if (!evt || !evt.type) return;
     ensureShape();
@@ -497,7 +490,6 @@
     } else if (evt.type === 'user' && data.phone) {
       var pk = normalizePhone(data.phone);
       if (pk) {
-        // Usar hora local de recepción para el estado conectado
         store.users[pk] = {
           phone: pk,
           name: (data.name || pk).trim(),
@@ -557,7 +549,6 @@
     if (isNew) publishSnapshotThrottled();
   }
 
-  /* ========================= CÁLCULO DE ESTADO ========================= */
   function recomputeAndRender() {
     ensureShape();
     var reset = store.meta.reset;
@@ -575,7 +566,6 @@
       };
     });
 
-    // Créditos (saldos) después del reset
     Object.keys(store.credits).forEach(function(id) {
       var c = store.credits[id];
       if (!c || (c.seq || 0) <= rSeq) return;
@@ -585,7 +575,6 @@
       users[pk].balanceCents += (c.amountCents || 0);
     });
 
-    // Todas las pujas después del reset
     var allBids = [];
     Object.keys(store.bids).forEach(function(id) {
       var b = store.bids[id];
@@ -628,20 +617,23 @@
 
       var bidCounts = {};
       var lastBidTime = {};
+      var lastBidSeq = {};
       var lastBidder = null;
 
       auctionBids.forEach(function(b) {
         bidCounts[b.phone] = (bidCounts[b.phone] || 0) + 1;
         lastBidTime[b.phone] = b.t;
+        lastBidSeq[b.phone] = b.seq || 0;
         lastBidder = b.phone;
       });
 
       auction = {
-        title: start.title || PRIZE_TITLE,
+        title: PRIZE_TITLE,
         priceCents: BID_COST + (auctionBids.length * BID_INCREMENT),
         bidCount: auctionBids.length,
         bidCounts: bidCounts,
         lastBidTime: lastBidTime,
+        lastBidSeq: lastBidSeq,
         lastBidder: lastBidder,
         status: isEnded ? 'ended' : 'active',
         endTime: endTime,
@@ -668,7 +660,6 @@
     renderMain();
   }
 
-  /* ========================= UTILIDADES ========================= */
   function findUserByPhone(phone) {
     var key = normalizePhone(phone);
     if (!key) return null;
@@ -686,12 +677,21 @@
   }
 
   function computeLeader(a) {
-    if (!a || !a.bidCounts || !a.lastBidder) return null;
-    var key = a.lastBidder;
-    var cnt = a.bidCounts[key];
-    if (!cnt) return null;
-    var u = state.users[key];
-    return { phoneKey: key, name: u ? u.name : key, bidCount: cnt };
+    if (!a || !a.bidCounts) return null;
+    var bestKey = null, bestCount = 0, bestSeq = -1;
+    for (var key in a.bidCounts) {
+      if (!Object.prototype.hasOwnProperty.call(a.bidCounts, key)) continue;
+      var count = a.bidCounts[key];
+      var seq = (a.lastBidSeq && a.lastBidSeq[key]) || 0;
+      if (count > bestCount || (count === bestCount && seq > bestSeq)) {
+        bestKey = key;
+        bestCount = count;
+        bestSeq = seq;
+      }
+    }
+    if (!bestKey) return null;
+    var u = state.users[bestKey];
+    return { phoneKey: bestKey, name: u ? u.name : bestKey, bidCount: bestCount };
   }
 
   function updateBalanceDisplay() {
@@ -717,7 +717,6 @@
     }
   }
 
-  /* ========================= REGISTRO / PRESENCIA ========================= */
   function getActiveInputs() {
     var a = state.auction;
     if (a && a.status === 'active') {
@@ -746,7 +745,6 @@
     return isAdmin(inputs.name, inputs.phone);
   }
 
-  /* ========================= PANEL ADMIN ========================= */
   function renderAdminPanel() {
     var shouldShow = isAdminFromInputs();
     $('adminPanel').style.display = shouldShow ? 'block' : 'none';
@@ -900,7 +898,6 @@
     publishSnapshotNow();
   }
 
-  /* ========================= RENDER ========================= */
   function renderMain() {
     var a = state.auction;
 
@@ -1010,7 +1007,7 @@
       return;
     }
     var html = '';
-    for (var i = 0; i < Math.min(state.history.length, 20); i++) {
+    for (var i = 0; i < Math.min(state.history.length, 10); i++) {
       var h = state.history[i];
       var sec = Math.max(0, Math.round((auctionNow() - h.t) / 1000));
       var when;
@@ -1024,7 +1021,6 @@
     container.innerHTML = html;
   }
 
-  /* ========================= TIMER ========================= */
   function startTimer() {
     stopTimer();
     timerInterval = setInterval(function() {
@@ -1050,7 +1046,6 @@
     if (historyInterval) { clearInterval(historyInterval); historyInterval = null; }
   }
 
-  /* ========================= ACCIONES ========================= */
   function startAuction() {
     var name = $('newName').value.trim();
     var phone = $('newPhone').value.trim();
@@ -1161,7 +1156,6 @@
     publishSnapshotNow();
   }
 
-  /* ========================= INIT ========================= */
   function init() {
     loadLocalStore();
     recomputeAndRender();
