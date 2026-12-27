@@ -14,6 +14,7 @@
   .box { background:#151a24; border-radius:0 0 20px 20px; padding:20px; }
   input { width:100%; padding:12px 16px; border-radius:12px; border:1.5px solid #252c3b; background:#1c2230; color:#e8edf7; font-family:inherit; font-size:0.9rem; margin-bottom:10px; }
   input:focus { border-color:#5b8cff; outline:none; }
+  input[readonly] { opacity:0.75; }
   .btn { background:#5b8cff; border:none; padding:12px 20px; border-radius:12px; font-weight:bold; color:#fff; cursor:pointer; width:100%; font-size:1rem; font-family:inherit; margin-bottom:8px; }
   .btn:active { transform:scale(0.98); }
   .btn-green { background:#2ecc8f; color:#04170f; }
@@ -58,19 +59,38 @@
 
     <div class="top-actions">
       <span style="font-size:0.78rem; color:#8b96ab;" id="sessionLabel">Sesión no iniciada</span>
-      <button class="btn btn-gray btn-small" id="logoutBtn">🚪 Cerrar sesión</button>
+      <button class="btn btn-gray btn-small" id="logoutBtn" style="display:none;">🚪 Cerrar sesión</button>
     </div>
 
     <div id="diagBox" class="diag-box" style="display:none"></div>
     <div id="loadingMsg" class="loading">🔄 Conectando al servidor multijugador...</div>
+
+    <!-- Pantalla de entrada: obligatoria pulsar Iniciar -->
+    <div id="loginForm" style="display:none">
+      <div class="card">
+        <h3>🎉🎉🎉 100 USDT 🎉🎉🎉</h3>
+        <input id="loginName" placeholder="Tu nombre para participar" autocomplete="off">
+        <input id="loginPhone" type="tel" inputmode="tel" placeholder="Tu número para participar" autocomplete="off">
+        <button class="btn btn-green" id="loginBtn">🚀 Iniciar</button>
+      </div>
+    </div>
+
     <div id="lastResult" style="display:none"></div>
 
+    <!-- Solo visible para administrador logueado cuando no hay subasta activa -->
     <div id="createForm" style="display:none">
       <div class="card">
         <h3>🎉🎉🎉 100 USDT 🎉🎉🎉</h3>
-        <input id="newName" placeholder="Tu nombre para participar" autocomplete="off">
-        <input id="newPhone" type="tel" inputmode="tel" placeholder="Tu número para participar" autocomplete="off">
-        <button class="btn btn-green" id="startBtn">🚀 Iniciar</button>
+        <p class="hint" style="margin-bottom:12px;">Sesión de administrador iniciada</p>
+        <button class="btn btn-green" id="startBtn">🚀 Iniciar sorteo</button>
+      </div>
+    </div>
+
+    <!-- Visible para usuarios normales logueados esperando que el admin inicie -->
+    <div id="waitingCard" style="display:none">
+      <div class="card">
+        <h3>⏳ Esperando sorteo</h3>
+        <p class="hint">El administrador aún no ha iniciado la subasta.</p>
       </div>
     </div>
 
@@ -93,9 +113,9 @@
       <div class="card">
         <div class="timer" id="timer">24:00:00</div>
         <p class="hint">A partir de la última hora cada puja agrega 5 min</p>
-        <input id="bidName" placeholder="Tu nombre para participar" autocomplete="off">
-        <input id="bidPhone" type="tel" inputmode="tel" placeholder="Tu número de WhatsApp" autocomplete="off">
-        <div class="balance-info" id="balanceInfo">Ingresa tu nombre para ver tu saldo</div>
+        <input id="bidName" readonly title="Cierra sesión para cambiar de usuario" placeholder="Tu nombre para participar">
+        <input id="bidPhone" readonly title="Cierra sesión para cambiar de usuario" placeholder="Tu número de WhatsApp">
+        <div class="balance-info" id="balanceInfo">Inicia sesión para ver tu saldo</div>
         <button class="bid-btn" id="bidBtn">PUJAR ($1)</button>
         <button class="btn btn-gray" id="addBalanceBtn">💰 Solicitar saldo (WhatsApp)</button>
       </div>
@@ -113,7 +133,7 @@
 
     <div id="adminPanel" style="display:none">
       <div class="card" style="border-left-color:#ffc44d; position:relative;">
-        <button class="close-x" id="closeAdminBtn" title="Cerrar panel admin">✖</button>
+        <button class="close-x" id="closeAdminBtn" title="Cerrar sesión de administrador">✖</button>
         <h3>👑 Panel de administrador <span class="admin-badge">ADMIN</span></h3>
         <p class="hint" style="text-align:left; margin-bottom:12px;">
           Control multiusuario en tiempo real. Agrega saldo, inicia o finaliza el sorteo.
@@ -140,6 +160,7 @@
 
   var BASE = 'ganaya/v8/sorteomultigame_angelno_2026';
   var LOCAL_KEY = 'ganaya_store_' + BASE;
+  var SESSION_KEY = 'ganaya_session_' + BASE;
 
   var BROKERS = [
     'wss://broker.emqx.io:8084/mqtt',
@@ -163,11 +184,9 @@
   var state = { users: {}, auction: null, history: [] };
   var timerInterval = null;
   var historyInterval = null;
-  var registerTimer = null;
   var bidLock = false;
-
-  var clockStartId = null;
-  var clockOffset = 0;
+  var session = null;
+  var dismissedResultKey = null;
 
   function $(id) { return document.getElementById(id); }
   function now() { return Date.now(); }
@@ -202,18 +221,36 @@
     if (box) box.style.display = 'none';
   }
 
-  function syncClock(start) {
-    if (!start || !start.id) return;
-    if (start.id !== clockStartId) {
-      clockStartId = start.id;
-      clockOffset = Date.now() - (start.startedAt || Date.now());
-    }
+  function auctionNow() { return Date.now(); }
+
+  /* ========================= SESIÓN ========================= */
+  function loadSession() {
+    try {
+      var raw = localStorage.getItem(SESSION_KEY);
+      if (!raw) return null;
+      var s = JSON.parse(raw);
+      if (s && s.name && s.phone) {
+        return { name: String(s.name).trim(), phone: normalizePhone(s.phone) };
+      }
+    } catch (e) {}
+    return null;
   }
 
-  function auctionNow() {
-    return Date.now() - clockOffset;
+  function saveSession() {
+    try {
+      if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    } catch (e) {}
   }
 
+  function clearSessionStorage() {
+    try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+  }
+
+  function isAdminSession() {
+    return !!(session && isAdmin(session.name, session.phone));
+  }
+
+  /* ========================= PERSISTENCIA STORE ========================= */
   function ensureShape() {
     if (!store || typeof store !== 'object') {
       store = { users:{}, credits:{}, bids:{}, meta:{ start:null,end:null,reset:null,lastSeq:0 } };
@@ -249,9 +286,7 @@
 
   function bumpSeq(seq) {
     if (!seq) return;
-    if (seq > (store.meta.lastSeq || 0)) {
-      store.meta.lastSeq = seq;
-    }
+    if (seq > (store.meta.lastSeq || 0)) store.meta.lastSeq = seq;
   }
 
   function nextSeq() {
@@ -262,10 +297,10 @@
   }
 
   function resetSeqNumber() {
-    var r = store.meta && store.meta.reset ? (store.meta.reset.seq || 0) : 0;
-    return r;
+    return store.meta && store.meta.reset ? (store.meta.reset.seq || 0) : 0;
   }
 
+  /* ========================= MERGE / MQTT ========================= */
   function mergeStore(remote) {
     if (!remote || !remote.users || !remote.credits || !remote.bids || !remote.meta) return false;
     ensureShape();
@@ -311,28 +346,19 @@
 
     Object.keys(remote.credits).forEach(function(id) {
       var c = remote.credits[id];
-      if (!c) return;
-      if ((c.seq || 0) <= rSeq) return;
-      if (!store.credits[id]) {
-        store.credits[id] = c;
-        changed = true;
-      }
+      if (!c || (c.seq || 0) <= rSeq) return;
+      if (!store.credits[id]) { store.credits[id] = c; changed = true; }
     });
 
     Object.keys(remote.bids).forEach(function(id) {
       var b = remote.bids[id];
-      if (!b) return;
-      if ((b.seq || 0) <= rSeq) return;
-      if (!store.bids[id]) {
-        store.bids[id] = b;
-        changed = true;
-      }
+      if (!b || (b.seq || 0) <= rSeq) return;
+      if (!store.bids[id]) { store.bids[id] = b; changed = true; }
     });
 
     ['start','end'].forEach(function(k) {
       var rm = remote.meta[k];
-      if (!rm) return;
-      if ((rm.seq || 0) <= rSeq) return;
+      if (!rm || (rm.seq || 0) <= rSeq) return;
       var lm = store.meta[k];
       if (!lm || (rm.seq || 0) > (lm.seq || 0)) {
         store.meta[k] = rm;
@@ -398,8 +424,8 @@
     $('loadingMsg').style.color = '#8b96ab';
     $('loadingMsg').textContent = '🔄 Conectando al servidor multijugador...';
 
-    var phoneKey = normalizePhone($('bidPhone').value || $('newPhone').value || '');
-    var cid = 'gy_' + (phoneKey || 'anon') + '_' + Math.random().toString(36).slice(2, 8);
+    var pk = session ? session.phone : '';
+    var cid = 'gy_' + (pk || 'anon') + '_' + Math.random().toString(36).slice(2, 8);
 
     try {
       mqttClient = mqtt.connect(url, {
@@ -432,10 +458,7 @@
       mqttClient.subscribe(BASE + '/state', { qos: 1 });
       mqttClient.subscribe(BASE + '/live', { qos: 1 });
 
-      var inputs = getActiveInputs();
-      if (inputs.name && normalizePhone(inputs.phone).length >= 8) {
-        publishUser(inputs.name, inputs.phone);
-      }
+      if (session) publishUser(session.name, session.phone);
     });
 
     mqttClient.on('message', function(topic, payloadBuf) {
@@ -559,6 +582,7 @@
     if (isNew) publishSnapshotThrottled();
   }
 
+  /* ========================= CÁLCULO ESTADO ========================= */
   function recomputeAndRender() {
     ensureShape();
     var reset = store.meta.reset;
@@ -605,7 +629,6 @@
     var auction = null;
 
     if (start) {
-      syncClock(start);
       var startSeq = start.seq || 0;
       var endMeta = (store.meta.end && (store.meta.end.seq || 0) > startSeq) ? store.meta.end : null;
       var endSeq = endMeta ? (endMeta.seq || Infinity) : Infinity;
@@ -679,6 +702,7 @@
     renderMain();
   }
 
+  /* ========================= UTILIDADES USUARIO ========================= */
   function findUserByPhone(phone) {
     var key = normalizePhone(phone);
     if (!key) return null;
@@ -714,84 +738,80 @@
   }
 
   function updateSessionLabel() {
-    var inputs = getActiveInputs();
     var label = $('sessionLabel');
-    if (!label) return;
-    if (!inputs.name && !inputs.phone) {
+    var logoutBtn = $('logoutBtn');
+    if (!label || !logoutBtn) return;
+    if (!session) {
       label.textContent = 'Sesión no iniciada';
+      logoutBtn.style.display = 'none';
       return;
     }
-    if (isAdmin(inputs.name, inputs.phone)) {
-      label.textContent = '👑 Sesión admin: ' + inputs.name;
-      return;
+    logoutBtn.style.display = 'inline-block';
+    if (isAdminSession()) {
+      label.textContent = '👑 Admin: ' + session.name;
+    } else {
+      label.textContent = '👤 ' + session.name;
     }
-    label.textContent = '👤 ' + (inputs.name || inputs.phone);
   }
 
   function updateBalanceDisplay() {
-    updateSessionLabel();
-    var name = $('bidName').value.trim();
-    var phone = $('bidPhone').value.trim();
-    if (!name && !phone) {
-      $('balanceInfo').textContent = 'Ingresa tu nombre para ver tu saldo';
+    var info = $('balanceInfo');
+    if (!info) return;
+    if (!session) {
+      info.textContent = 'Inicia sesión para ver tu saldo';
       return;
     }
-    var user = phone ? findUserByPhone(phone) : null;
-    if (!user && name) {
+    var user = findUserByPhone(session.phone);
+    if (!user) {
       for (var k in state.users) {
         if (!Object.prototype.hasOwnProperty.call(state.users, k)) continue;
-        if (state.users[k].name.toLowerCase() === name.toLowerCase()) {
+        if (state.users[k].name.toLowerCase() === session.name.toLowerCase()) {
           user = state.users[k]; break;
         }
       }
     }
     if (user) {
-      $('balanceInfo').textContent = '💰 ' + user.name + ' tiene: ' + money(user.balanceCents);
+      info.textContent = '💰 ' + user.name + ' tiene: ' + money(user.balanceCents);
     } else {
-      $('balanceInfo').textContent = '👋 Nuevo: ' + (name || phone) + ' (necesita recargar saldo)';
+      info.textContent = '👋 ' + session.name + ' (necesita recargar saldo)';
     }
   }
 
-  function getActiveInputs() {
-    var a = state.auction;
-    if (a && a.status === 'active') {
-      return { name: $('bidName').value.trim(), phone: $('bidPhone').value.trim() };
-    }
-    return { name: $('newName').value.trim(), phone: $('newPhone').value.trim() };
-  }
+  /* ========================= ACCIONES DE SESIÓN ========================= */
+  function doLogin() {
+    var name = $('loginName').value.trim();
+    var phone = $('loginPhone').value.trim();
+    var phoneKey = normalizePhone(phone);
 
-  function doRegisterFromInputs() {
-    var inputs = getActiveInputs();
-    if (!inputs.name) return;
-    if (normalizePhone(inputs.phone).length < 8) return;
-    publishUser(inputs.name, inputs.phone);
-  }
+    if (!name) { alert('Escribe tu nombre para participar'); return; }
+    if (phoneKey.length < 8) { alert('Ingresa un número válido (mínimo 8 dígitos)'); return; }
+    if (!brokerConnected) { alert('Sin conexión. Espera unos segundos.'); return; }
 
-  function scheduleRegister() {
-    clearTimeout(registerTimer);
-    registerTimer = setTimeout(function() {
-      doRegisterFromInputs();
-      if (isAdminFromInputs()) renderUsersList();
-    }, 800);
-  }
+    session = { name: name, phone: phoneKey };
+    saveSession();
+    publishUser(session.name, session.phone);
 
-  function isAdminFromInputs() {
-    var inputs = getActiveInputs();
-    return isAdmin(inputs.name, inputs.phone);
+    $('loginName').value = '';
+    $('loginPhone').value = '';
+    renderMain();
+    renderAdminPanel();
   }
 
   function closeSession() {
-    $('bidName').value = '';
-    $('bidPhone').value = '';
-    $('newName').value = '';
-    $('newPhone').value = '';
+    session = null;
+    clearSessionStorage();
     $('adminPanel').style.display = 'none';
-    updateBalanceDisplay();
+    if ($('loginName')) $('loginName').value = '';
+    if ($('loginPhone')) $('loginPhone').value = '';
+    if ($('bidName')) $('bidName').value = '';
+    if ($('bidPhone')) $('bidPhone').value = '';
+    renderMain();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  /* ========================= PANEL ADMIN ========================= */
   function renderAdminPanel() {
-    var shouldShow = isAdminFromInputs();
+    var shouldShow = isAdminSession();
     $('adminPanel').style.display = shouldShow ? 'block' : 'none';
     if (shouldShow) renderUsersList();
     updateSessionLabel();
@@ -944,39 +964,74 @@
     publishSnapshotNow();
   }
 
+  /* ========================= RENDER ========================= */
   function renderMain() {
     var a = state.auction;
+    updateSessionLabel();
+
+    if (!session) {
+      $('loginForm').style.display = 'block';
+      $('createForm').style.display = 'none';
+      $('waitingCard').style.display = 'none';
+      $('activeAuction').style.display = 'none';
+      $('adminPanel').style.display = 'none';
+      $('lastResult').style.display = 'none';
+      stopTimer();
+      return;
+    }
+
+    $('loginForm').style.display = 'none';
 
     if (a && a.status === 'active') {
       $('createForm').style.display = 'none';
+      $('waitingCard').style.display = 'none';
       $('activeAuction').style.display = 'block';
       $('lastResult').style.display = 'none';
+
+      $('bidName').value = session.name;
+      $('bidPhone').value = session.phone;
+
       renderAuction(a);
       if (!timerInterval) startTimer();
     } else {
-      $('createForm').style.display = 'block';
       $('activeAuction').style.display = 'none';
       stopTimer();
 
       if (a && a.status === 'ended') {
-        var w = computeLeader(a);
-        var html = '<div class="winner-card">'
-                 + '<button class="close-x" id="closeResultBtn" title="Cerrar">✖</button>';
-        if (w) {
-          html += '<h3>🏆 ' + escapeHtml(w.name) + ' ganó</h3>';
-          html += '<p><b>Premio:</b> ' + escapeHtml(a.title) + '</p>';
-          html += '<p><b>Precio final:</b> ' + money(a.priceCents) + ' · <b>Pujas del ganador:</b> ' + w.bidCount + '</p>';
+        var endKey = (a.createdAt || '') + '_' + (store.meta.end && store.meta.end.id || '');
+        if (dismissedResultKey === endKey) {
+          $('lastResult').style.display = 'none';
         } else {
-          html += '<h3>Sin participantes</h3>';
-          html += '<p>' + escapeHtml(a.title) + '</p>';
+          var w = computeLeader(a);
+          var html = '<div class="winner-card">'
+                   + '<button class="close-x" id="closeResultBtn" title="Cerrar">✖</button>';
+          if (w) {
+            html += '<h3>🏆 ' + escapeHtml(w.name) + ' ganó</h3>';
+            html += '<p><b>Premio:</b> ' + escapeHtml(a.title) + '</p>';
+            html += '<p><b>Precio final:</b> ' + money(a.priceCents) + ' · <b>Pujas del ganador:</b> ' + w.bidCount + '</p>';
+          } else {
+            html += '<h3>Sin participantes</h3>';
+            html += '<p>' + escapeHtml(a.title) + '</p>';
+          }
+          html += '</div>';
+          $('lastResult').innerHTML = html;
+          $('lastResult').style.display = 'block';
+          var cr = $('closeResultBtn');
+          if (cr) cr.onclick = function() {
+            dismissedResultKey = endKey;
+            $('lastResult').style.display = 'none';
+          };
         }
-        html += '</div>';
-        $('lastResult').innerHTML = html;
-        $('lastResult').style.display = 'block';
-        var cr = $('closeResultBtn');
-        if (cr) cr.onclick = function() { $('lastResult').style.display = 'none'; };
       } else {
         $('lastResult').style.display = 'none';
+      }
+
+      if (isAdminSession()) {
+        $('createForm').style.display = 'block';
+        $('waitingCard').style.display = 'none';
+      } else {
+        $('createForm').style.display = 'none';
+        $('waitingCard').style.display = 'block';
       }
     }
 
@@ -1070,6 +1125,7 @@
     container.innerHTML = html;
   }
 
+  /* ========================= TIMER ========================= */
   function startTimer() {
     stopTimer();
     timerInterval = setInterval(function() {
@@ -1095,13 +1151,10 @@
     if (historyInterval) { clearInterval(historyInterval); historyInterval = null; }
   }
 
+  /* ========================= ACCIONES ========================= */
   function startAuction() {
-    var name = $('newName').value.trim();
-    var phone = $('newPhone').value.trim();
-    var phoneKey = normalizePhone(phone);
-
-    if (!name) { alert('Escribe tu nombre para participar'); return; }
-    if (phoneKey.length < 8) { alert('Ingresa un número válido (mínimo 8 dígitos)'); return; }
+    if (!session) { alert('Debes iniciar sesión primero'); return; }
+    if (!isAdminSession()) { alert('Solo el administrador puede iniciar el sorteo'); return; }
     if (!brokerConnected) { alert('Sin conexión. Espera unos segundos.'); return; }
 
     if (state.auction && state.auction.status === 'active') {
@@ -1109,45 +1162,35 @@
       return;
     }
 
-    publishUser(name, phone);
+    publishUser(session.name, session.phone);
 
     var startMeta = {
       id: 'st_' + now() + '_' + Math.random().toString(36).slice(2, 6),
       startedAt: now(),
       title: PRIZE_TITLE,
-      createdBy: phoneKey,
+      createdBy: session.phone,
       seq: nextSeq()
     };
 
     store.meta.start = startMeta;
     store.meta.end = null;
+    dismissedResultKey = null;
     saveLocalStore();
     recomputeAndRender();
     publishLive({ type: 'start', data: startMeta });
     publishSnapshotNow();
-
-    $('bidName').value = name;
-    $('bidPhone').value = phone;
-    $('newName').value = '';
-    $('newPhone').value = '';
-    renderAdminPanel();
   }
 
   function doBid() {
     if (bidLock) return;
-    var name = $('bidName').value.trim();
-    var phone = $('bidPhone').value.trim();
-    var phoneKey = normalizePhone(phone);
-
-    if (!name) { alert('Ingresa tu nombre para pujar'); return; }
-    if (phoneKey.length < 8) { alert('Ingresa un número de WhatsApp válido'); return; }
+    if (!session) { alert('Debes iniciar sesión primero'); return; }
     if (!brokerConnected) { alert('Sin conexión al servidor.'); return; }
 
     var a = state.auction;
     if (!a || a.status !== 'active') { alert('La subasta no está activa'); return; }
     if (auctionNow() >= a.endTime) { alert('El tiempo terminó'); recomputeAndRender(); return; }
 
-    var user = findUserByPhone(phoneKey);
+    var user = findUserByPhone(session.phone);
     var bal = user ? user.balanceCents : 0;
     if (bal < BID_COST) {
       alert('💸 Saldo insuficiente. Pide saldo por WhatsApp al administrador.');
@@ -1161,15 +1204,15 @@
       $('bidBtn').disabled = false;
     }, 600);
 
-    publishUser(name, phone);
+    publishUser(session.name, session.phone);
 
     var bidId = 'b_' + now() + '_' + Math.random().toString(36).slice(2, 7);
     var bid = {
       id: bidId,
-      phone: phoneKey,
-      name: name,
+      phone: session.phone,
+      name: session.name,
       seq: nextSeq(),
-      t: auctionNow()
+      t: now()
     };
 
     store.bids[bidId] = bid;
@@ -1186,7 +1229,7 @@
   }
 
   function doAddBalance() {
-    doRegisterFromInputs();
+    if (!session) { alert('Debes iniciar sesión primero'); return; }
     var url = 'https://wa.me/' + ADMIN_WHATSAPP + '?text=' + encodeURIComponent(WHATSAPP_MESSAGE);
     window.open(url, '_blank');
   }
@@ -1205,34 +1248,22 @@
     publishSnapshotNow();
   }
 
+  /* ========================= INIT ========================= */
   function init() {
     loadLocalStore();
+    session = loadSession();
     recomputeAndRender();
 
+    $('loginBtn').onclick = doLogin;
     $('startBtn').onclick = startAuction;
     $('bidBtn').onclick = doBid;
     $('addBalanceBtn').onclick = doAddBalance;
     $('logoutBtn').onclick = closeSession;
     $('closeAdminBtn').onclick = closeSession;
 
-    $('bidName').addEventListener('input', function() { updateBalanceDisplay(); scheduleRegister(); renderAdminPanel(); });
-    $('bidPhone').addEventListener('input', function() { scheduleRegister(); renderAdminPanel(); });
-    $('newName').addEventListener('input', function() { scheduleRegister(); renderAdminPanel(); });
-    $('newPhone').addEventListener('input', function() { scheduleRegister(); renderAdminPanel(); });
-
-    ['bidName', 'bidPhone', 'newName', 'newPhone'].forEach(function(id) {
-      var el = document.getElementById(id);
-      if (!el) return;
-      el.addEventListener('blur', function() {
-        clearTimeout(registerTimer);
-        doRegisterFromInputs();
-      });
-    });
-
     setInterval(function() {
-      var inputs = getActiveInputs();
-      if (!inputs.name || !inputs.phone) return;
-      publishUser(inputs.name, inputs.phone);
+      if (!session) return;
+      publishUser(session.name, session.phone);
     }, 25000);
 
     setInterval(function() {
