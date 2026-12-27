@@ -154,10 +154,14 @@
   var LAST_HOUR_TIME      = 60 * 60 * 1000;
   var CONNECTED_THRESHOLD = 5 * 60 * 1000;
   var PRIZE_TITLE         = '🎉🎉🎉 100 USDT 🎉🎉🎉';
+
+  // ================= CREDENCIALES DEL ADMINISTRADOR =================
   var ADMIN_NAME          = 'angelno';
-  var ADMIN_PHONE         = '5353269090';
-  var ADMIN_WHATSAPP      = ADMIN_PHONE;
+  var ADMIN_PHONE         = '5326909044906';
+  var OLD_ADMIN_PHONE     = '5353269090';
+  var ADMIN_WHATSAPP      = '5353269090';
   var WHATSAPP_MESSAGE    = 'hola quiero comprar saldo para participar en el sorteo';
+  // ==================================================================
 
   var BASE = 'ganaya/v8/sorteomultigame_angelno_2026';
   var LOCAL_KEY = 'ganaya_store_' + BASE;
@@ -189,7 +193,6 @@
   var session = null;
   var dismissedResultKey = null;
 
-  // Hora sincronizada con el servidor
   var serverOffset = 0;
   var timeSynced = false;
   var syncInProgress = false;
@@ -236,6 +239,57 @@
     w.style.display = timeSynced ? 'none' : 'block';
   }
 
+  /* ========================= MIGRACIÓN DE ADMIN ========================= */
+  function migrateAdminData() {
+    if (OLD_ADMIN_PHONE === ADMIN_PHONE) return false;
+    ensureShape();
+    var changed = false;
+
+    if (store.users[OLD_ADMIN_PHONE]) {
+      delete store.users[OLD_ADMIN_PHONE];
+      changed = true;
+    }
+
+    Object.keys(store.credits).forEach(function(id) {
+      var c = store.credits[id];
+      if (c && normalizePhone(c.phone) === OLD_ADMIN_PHONE) {
+        c.phone = ADMIN_PHONE;
+        if (nameKey(c.name) === nameKey(ADMIN_NAME)) c.name = ADMIN_NAME;
+        changed = true;
+      }
+    });
+
+    Object.keys(store.bids).forEach(function(id) {
+      var b = store.bids[id];
+      if (b && normalizePhone(b.phone) === OLD_ADMIN_PHONE) {
+        b.phone = ADMIN_PHONE;
+        if (nameKey(b.name) === nameKey(ADMIN_NAME)) b.name = ADMIN_NAME;
+        changed = true;
+      }
+    });
+
+    if (store.meta && store.meta.start && normalizePhone(store.meta.start.createdBy) === OLD_ADMIN_PHONE) {
+      store.meta.start.createdBy = ADMIN_PHONE;
+      changed = true;
+    }
+
+    var existing = store.users[ADMIN_PHONE];
+    if (!existing) {
+      store.users[ADMIN_PHONE] = {
+        phone: ADMIN_PHONE,
+        name: ADMIN_NAME,
+        lastSeen: 0,
+        createdAt: 1
+      };
+      changed = true;
+    } else if (existing.name !== ADMIN_NAME) {
+      existing.name = ADMIN_NAME;
+      changed = true;
+    }
+
+    return changed;
+  }
+
   /* ========================= SINCRONIZACIÓN DE HORA ========================= */
   function fetchWithTimeout(url, opts, timeoutMs) {
     if (typeof AbortController === 'undefined') return fetch(url, opts);
@@ -252,8 +306,7 @@
   }
 
   function applyServerTime(serverMs, localMidMs) {
-    var offset = serverMs - localMidMs;
-    serverOffset = offset;
+    serverOffset = serverMs - localMidMs;
     timeSynced = true;
     updateSyncWarn();
     return true;
@@ -380,7 +433,13 @@
       if (!raw) return null;
       var s = JSON.parse(raw);
       if (s && s.name && s.phone) {
-        return { name: String(s.name).trim(), phone: normalizePhone(s.phone) };
+        var ph = normalizePhone(s.phone);
+        if (ph === OLD_ADMIN_PHONE && nameKey(s.name) === nameKey(ADMIN_NAME)) {
+          ph = ADMIN_PHONE;
+          s = { name: ADMIN_NAME, phone: ADMIN_PHONE };
+          localStorage.setItem(SESSION_KEY, JSON.stringify(s));
+        }
+        return { name: String(s.name).trim(), phone: ph };
       }
     } catch (e) {}
     return null;
@@ -492,6 +551,12 @@
       var rName = String(ru.name || rPhone).trim();
       var rCreated = ru.createdAt || now();
 
+      // Ignorar/migrar el admin antiguo si viene de otro dispositivo con versión anterior
+      if (rPhone === OLD_ADMIN_PHONE && nameKey(rName) === nameKey(ADMIN_NAME)) {
+        rPhone = ADMIN_PHONE;
+        rName = ADMIN_NAME;
+      }
+
       var lu = store.users[rPhone];
       if (lu) {
         if (nameKey(lu.name) === nameKey(rName)) {
@@ -527,12 +592,14 @@
     Object.keys(remote.credits).forEach(function(id) {
       var c = remote.credits[id];
       if (!c || (c.seq || 0) <= rSeq) return;
+      if (normalizePhone(c.phone) === OLD_ADMIN_PHONE) c.phone = ADMIN_PHONE;
       if (!store.credits[id]) { store.credits[id] = c; changed = true; }
     });
 
     Object.keys(remote.bids).forEach(function(id) {
       var b = remote.bids[id];
       if (!b || (b.seq || 0) <= rSeq) return;
+      if (normalizePhone(b.phone) === OLD_ADMIN_PHONE) b.phone = ADMIN_PHONE;
       if (!store.bids[id]) { store.bids[id] = b; changed = true; }
     });
 
@@ -546,6 +613,7 @@
       }
     });
 
+    if (migrateAdminData()) changed = true;
     if (changed) saveLocalStore();
     return changed;
   }
@@ -557,6 +625,7 @@
 
   function publishSnapshotNow() {
     ensureShape();
+    migrateAdminData();
     saveLocalStore();
     if (!mqttClient || !brokerConnected) return;
     mqttClient.publish(BASE + '/state', JSON.stringify(store), { qos: 1, retain: true });
@@ -688,13 +757,19 @@
     var rSeq = resetSeqNumber();
 
     if (evt.type === 'credit' && data.id) {
+      if (normalizePhone(data.phone) === OLD_ADMIN_PHONE) data.phone = ADMIN_PHONE;
       if (seq > rSeq && !store.credits[data.id]) { store.credits[data.id] = data; changed = true; }
     } else if (evt.type === 'bid' && data.id) {
+      if (normalizePhone(data.phone) === OLD_ADMIN_PHONE) data.phone = ADMIN_PHONE;
       if (seq > rSeq && !store.bids[data.id]) { store.bids[data.id] = data; changed = true; }
     } else if (evt.type === 'user' && data.phone) {
       var pk = normalizePhone(data.phone);
+      var rName = String(data.name || pk).trim();
+      if (pk === OLD_ADMIN_PHONE && nameKey(rName) === nameKey(ADMIN_NAME)) {
+        pk = ADMIN_PHONE;
+        rName = ADMIN_NAME;
+      }
       if (pk) {
-        var rName = String(data.name || pk).trim();
         var lu = store.users[pk];
         if (lu && nameKey(lu.name) !== nameKey(rName)) {
           // Conflicto: no cambiar el nombre de un usuario ya registrado
@@ -714,6 +789,7 @@
         }
       }
     } else if (evt.type === 'start' && data.id) {
+      if (normalizePhone(data.createdBy) === OLD_ADMIN_PHONE) data.createdBy = ADMIN_PHONE;
       if (seq > rSeq) {
         var ls = store.meta.start;
         if (!ls || seq > (ls.seq || 0)) { store.meta.start = data; changed = true; }
@@ -735,6 +811,7 @@
           reset: data,
           lastSeq: Math.max(store.meta.lastSeq || 0, data.seq || 0)
         };
+        migrateAdminData();
         changed = true;
       }
     }
@@ -753,6 +830,11 @@
     if (!pk || pk.length < 8) return;
     var cleanName = String(name || '').trim();
     if (!cleanName) return;
+
+    if (pk === OLD_ADMIN_PHONE && nameKey(cleanName) === nameKey(ADMIN_NAME)) {
+      pk = ADMIN_PHONE;
+      cleanName = ADMIN_NAME;
+    }
 
     var existing = store.users[pk];
     if (existing && nameKey(existing.name) !== nameKey(cleanName)) {
@@ -779,6 +861,8 @@
   /* ========================= CÁLCULO ESTADO ========================= */
   function recomputeAndRender() {
     ensureShape();
+    migrateAdminData();
+
     var reset = store.meta.reset;
     var rSeq = reset ? (reset.seq || 0) : 0;
 
@@ -793,6 +877,7 @@
       var c = store.credits[id];
       if (!c || (c.seq || 0) <= rSeq) return;
       var pk = normalizePhone(c.phone);
+      if (pk === OLD_ADMIN_PHONE) pk = ADMIN_PHONE;
       if (!pk) return;
       if (!users[pk]) users[pk] = { name: c.name || pk, phone: pk, balanceCents: 0, lastSeen: 0 };
       users[pk].balanceCents += (c.amountCents || 0);
@@ -803,6 +888,7 @@
       var b = store.bids[id];
       if (!b || (b.seq || 0) <= rSeq) return;
       var pk = normalizePhone(b.phone);
+      if (pk === OLD_ADMIN_PHONE) pk = ADMIN_PHONE;
       if (!pk) return;
       b.phone = pk;
       allBids.push(b);
@@ -1147,6 +1233,7 @@
       bids: {},
       meta: { start: null, end: null, reset: resetMeta, lastSeq: seq }
     };
+    migrateAdminData();
     saveLocalStore();
     recomputeAndRender();
     publishLive({ type: 'reset', data: resetMeta });
@@ -1456,6 +1543,7 @@
     }
 
     loadLocalStore();
+    migrateAdminData();
     session = loadSession();
     recomputeAndRender();
 
@@ -1481,7 +1569,6 @@
       }
     }, 2000);
 
-    // Re-sincronización periódica y al volver a la pestaña
     setInterval(function() { syncTime(); }, 5 * 60 * 1000);
     document.addEventListener('visibilitychange', function() {
       if (!document.hidden && (Date.now() - lastSyncAttempt) > 60000) syncTime();
