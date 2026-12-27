@@ -551,7 +551,6 @@
       var rName = String(ru.name || rPhone).trim();
       var rCreated = ru.createdAt || now();
 
-      // Ignorar/migrar el admin antiguo si viene de otro dispositivo con versión anterior
       if (rPhone === OLD_ADMIN_PHONE && nameKey(rName) === nameKey(ADMIN_NAME)) {
         rPhone = ADMIN_PHONE;
         rName = ADMIN_NAME;
@@ -1366,17 +1365,55 @@
       return y.time - x.time;
     });
 
-    var html = '';
-    for (var i = 0; i < arr.length; i++) {
-      var isLeader = arr[i].key === leaderKey;
-      html += '<div class="history-item' + (isLeader ? ' leader-row' : '') + '">'
-            + '<b>' + (isLeader ? '🏆 ' : '🎯 ') + escapeHtml(arr[i].name) + '</b>'
-            + (isLeader ? ' <span style="color:#ffc44d;font-size:0.75rem;">— ganando</span>' : '')
-            + ' <span style="float:right;color:#ffc44d;">'
-            + arr[i].count + ' puja' + (arr[i].count !== 1 ? 's' : '')
-            + '</span></div>';
+    var myKey = session ? session.phone : null;
+    var myIndex = -1;
+    for (var k = 0; k < arr.length; k++) {
+      if (arr[k].key === myKey) { myIndex = k; break; }
     }
+
+    var TOP = 10;
+    var html = '';
+    var limit = Math.min(arr.length, TOP);
+
+    for (var i = 0; i < limit; i++) {
+      var isLeader = arr[i].key === leaderKey;
+      var isMe = arr[i].key === myKey;
+      html += renderBidderRow(arr[i], i + 1, isLeader, isMe);
+    }
+
+    if (myIndex >= TOP) {
+      html += '<div style="text-align:center;color:#5a6e7a;font-size:0.8rem;margin:4px 0;">···</div>';
+      html += renderBidderRow(arr[myIndex], myIndex + 1, false, true);
+    } else if (myIndex === -1 && session) {
+      html += '<div class="history-item" style="margin-top:8px;border-left:3px solid #5b8cff;background:#1a1f2e;color:#c8d2e0;">'
+            + '<b>👤 ' + escapeHtml(session.name) + '</b>'
+            + ' <span style="color:#8b96ab;font-size:0.75rem;">— aún no has pujado</span>'
+            + '</div>';
+    }
+
+    if (arr.length > TOP) {
+      var suffix = 'Mostrando los primeros ' + TOP + ' de ' + arr.length + ' pujadores';
+      if (myIndex >= 0) suffix += ' · Tu posición: #' + (myIndex + 1);
+      html += '<p class="hint" style="margin-top:6px;">' + suffix + '</p>';
+    }
+
     container.innerHTML = html;
+  }
+
+  function renderBidderRow(item, position, isLeader, isMe) {
+    var cls = 'history-item' + (isLeader ? ' leader-row' : '');
+    var style = '';
+    if (isMe && !isLeader) style = 'border-left:3px solid #5b8cff;background:#1a1f2e;';
+    var icon = isLeader ? '🏆 ' : '🎯 ';
+    var rank = '<span style="color:#8b96ab;font-size:0.75rem;margin-right:4px;font-weight:bold;">#' + position + '</span>';
+    var meTag = isMe ? ' <span style="color:#5b8cff;font-size:0.7rem;font-weight:bold;">(Tú)</span>' : '';
+    return '<div class="' + cls + '" style="' + style + '">'
+         + rank
+         + '<b>' + icon + escapeHtml(item.name) + '</b>' + meTag
+         + (isLeader ? ' <span style="color:#ffc44d;font-size:0.75rem;">— ganando</span>' : '')
+         + ' <span style="float:right;color:#ffc44d;">'
+         + item.count + ' puja' + (item.count !== 1 ? 's' : '')
+         + '</span></div>';
   }
 
   function renderHistory() {
