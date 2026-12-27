@@ -18,6 +18,8 @@
   .btn:active { transform:scale(0.98); }
   .btn-green { background:#2ecc8f; color:#04170f; }
   .btn-gray { background:#1c2230; color:#8b96ab; }
+  .btn-small { width:auto; padding:6px 12px; font-size:0.78rem; margin-bottom:0; border-radius:8px; }
+  .top-actions { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:8px; }
   .card { background:#1c2230; border-radius:16px; padding:16px; margin-bottom:12px; border-left:4px solid #5b8cff; }
   .card h3 { margin-bottom:8px; font-size:1.05rem; }
   .stats { display:flex; gap:8px; margin-top:10px; }
@@ -33,7 +35,7 @@
   .history-item.leader-row { border-left:3px solid #ffc44d; background:#1a2135; }
   .hint { color:#8b96ab; font-size:0.8rem; text-align:center; margin:8px 0; }
   .balance-info { background:#151a24; border-radius:10px; padding:10px; text-align:center; margin-bottom:10px; font-size:0.9rem; }
-  .winner-card { background:#1c2230; border-radius:16px; padding:16px; margin-bottom:12px; border-left:4px solid #ffc44d; text-align:center; }
+  .winner-card { background:#1c2230; border-radius:16px; padding:16px; margin-bottom:12px; border-left:4px solid #ffc44d; text-align:center; position:relative; }
   .winner-card h3 { color:#ffc44d; margin-bottom:6px; }
   .winner-card p { margin:4px 0; font-size:0.9rem; color:#c8d2e0; }
   .admin-badge { background:#ffc44d; color:#0A2F44; padding:2px 8px; border-radius:20px; font-size:0.7rem; font-weight:bold; margin-left:6px; }
@@ -43,6 +45,7 @@
   .leader-card .info { font-size:0.8rem; color:#8b96ab; }
   .loading { text-align:center; padding:24px; color:#8b96ab; font-size:0.9rem; line-height:1.5; }
   .diag-box { background:#2a1215; border:1px solid #ff5c6c; color:#ffb3b8; padding:12px; border-radius:12px; font-size:0.8rem; margin-bottom:12px; word-break:break-word; }
+  .close-x { position:absolute; top:8px; right:10px; background:transparent; border:none; color:#8b96ab; font-size:1rem; cursor:pointer; padding:4px 8px; }
 </style>
 </head>
 <body>
@@ -52,6 +55,11 @@
     <p>🎁 PREMIO DEL SORTEO 🎁</p>
   </div>
   <div class="box">
+
+    <div class="top-actions">
+      <span style="font-size:0.78rem; color:#8b96ab;" id="sessionLabel">Sesión no iniciada</span>
+      <button class="btn btn-gray btn-small" id="logoutBtn">🚪 Cerrar sesión</button>
+    </div>
 
     <div id="diagBox" class="diag-box" style="display:none"></div>
     <div id="loadingMsg" class="loading">🔄 Conectando al servidor multijugador...</div>
@@ -84,7 +92,7 @@
 
       <div class="card">
         <div class="timer" id="timer">24:00:00</div>
-        <p class="hint"> A partir de la ultima hora cada puja agrega 5 min</p>
+        <p class="hint">A partir de la última hora cada puja agrega 5 min</p>
         <input id="bidName" placeholder="Tu nombre para participar" autocomplete="off">
         <input id="bidPhone" type="tel" inputmode="tel" placeholder="Tu número de WhatsApp" autocomplete="off">
         <div class="balance-info" id="balanceInfo">Ingresa tu nombre para ver tu saldo</div>
@@ -104,7 +112,8 @@
     </div>
 
     <div id="adminPanel" style="display:none">
-      <div class="card" style="border-left-color:#ffc44d;">
+      <div class="card" style="border-left-color:#ffc44d; position:relative;">
+        <button class="close-x" id="closeAdminBtn" title="Cerrar panel admin">✖</button>
         <h3>👑 Panel de administrador <span class="admin-badge">ADMIN</span></h3>
         <p class="hint" style="text-align:left; margin-bottom:12px;">
           Control multiusuario en tiempo real. Agrega saldo, inicia o finaliza el sorteo.
@@ -121,6 +130,7 @@
   var BID_INCREMENT       = 1;
   var INITIAL_TIME        = 24 * 60 * 60 * 1000;
   var EXTEND_TIME         = 5 * 60 * 1000;
+  var LAST_HOUR_TIME      = 60 * 60 * 1000;
   var CONNECTED_THRESHOLD = 5 * 60 * 1000;
   var PRIZE_TITLE         = '🎉🎉🎉 100 USDT 🎉🎉🎉';
   var ADMIN_NAME          = 'angelno';
@@ -612,7 +622,16 @@
         return String(a.id).localeCompare(String(b.id));
       });
 
-      var endTime = (start.startedAt || now()) + INITIAL_TIME + (auctionBids.length * EXTEND_TIME);
+      var startTime = start.startedAt || now();
+      var endTime = startTime + INITIAL_TIME;
+
+      auctionBids.forEach(function(b) {
+        var bidTime = b.t || startTime;
+        if (endTime - bidTime <= LAST_HOUR_TIME) {
+          endTime += EXTEND_TIME;
+        }
+      });
+
       var isEnded = !!endMeta || auctionNow() >= endTime;
 
       var bidCounts = {};
@@ -637,7 +656,7 @@
         lastBidder: lastBidder,
         status: isEnded ? 'ended' : 'active',
         endTime: endTime,
-        createdAt: start.startedAt || now(),
+        createdAt: startTime,
         bids: auctionBids
       };
     }
@@ -694,7 +713,23 @@
     return { phoneKey: bestKey, name: u ? u.name : bestKey, bidCount: bestCount };
   }
 
+  function updateSessionLabel() {
+    var inputs = getActiveInputs();
+    var label = $('sessionLabel');
+    if (!label) return;
+    if (!inputs.name && !inputs.phone) {
+      label.textContent = 'Sesión no iniciada';
+      return;
+    }
+    if (isAdmin(inputs.name, inputs.phone)) {
+      label.textContent = '👑 Sesión admin: ' + inputs.name;
+      return;
+    }
+    label.textContent = '👤 ' + (inputs.name || inputs.phone);
+  }
+
   function updateBalanceDisplay() {
+    updateSessionLabel();
     var name = $('bidName').value.trim();
     var phone = $('bidPhone').value.trim();
     if (!name && !phone) {
@@ -745,10 +780,21 @@
     return isAdmin(inputs.name, inputs.phone);
   }
 
+  function closeSession() {
+    $('bidName').value = '';
+    $('bidPhone').value = '';
+    $('newName').value = '';
+    $('newPhone').value = '';
+    $('adminPanel').style.display = 'none';
+    updateBalanceDisplay();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
   function renderAdminPanel() {
     var shouldShow = isAdminFromInputs();
     $('adminPanel').style.display = shouldShow ? 'block' : 'none';
     if (shouldShow) renderUsersList();
+    updateSessionLabel();
   }
 
   function renderUsersList() {
@@ -914,7 +960,8 @@
 
       if (a && a.status === 'ended') {
         var w = computeLeader(a);
-        var html = '<div class="winner-card">';
+        var html = '<div class="winner-card">'
+                 + '<button class="close-x" id="closeResultBtn" title="Cerrar">✖</button>';
         if (w) {
           html += '<h3>🏆 ' + escapeHtml(w.name) + ' ganó</h3>';
           html += '<p><b>Premio:</b> ' + escapeHtml(a.title) + '</p>';
@@ -926,6 +973,8 @@
         html += '</div>';
         $('lastResult').innerHTML = html;
         $('lastResult').style.display = 'block';
+        var cr = $('closeResultBtn');
+        if (cr) cr.onclick = function() { $('lastResult').style.display = 'none'; };
       } else {
         $('lastResult').style.display = 'none';
       }
@@ -1163,6 +1212,8 @@
     $('startBtn').onclick = startAuction;
     $('bidBtn').onclick = doBid;
     $('addBalanceBtn').onclick = doAddBalance;
+    $('logoutBtn').onclick = closeSession;
+    $('closeAdminBtn').onclick = closeSession;
 
     $('bidName').addEventListener('input', function() { updateBalanceDisplay(); scheduleRegister(); renderAdminPanel(); });
     $('bidPhone').addEventListener('input', function() { scheduleRegister(); renderAdminPanel(); });
